@@ -1473,6 +1473,8 @@ def run(engine, dotnet, package, readers, world):
                     for name in roles:
                         log_name = "Reader0-reconnect" if name == "Reader0" else name
                         wait_for(log_name, f"Loopback reloaded spirit {name} kind={kind} owner={int(summoned)} peer=1 slots={slots}")
+                        if summoned:
+                            wait_for(log_name, f"Loopback reloaded spirit hit {name} kind={kind} life=")
             print("Verified live spirit combat, distinct marked targets, and owner lifecycle", flush=True)
             return
         if pills:

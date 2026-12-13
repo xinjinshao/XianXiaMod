@@ -40,6 +40,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
 {
     internal const int Marker = 6040;
     internal const int MovingStep = 8;
+    internal const int ReloadedMarker = 6090;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -48,6 +49,10 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
         && File.Exists(Path.Combine(Main.SavePath, "companions.enabled"));
 
     internal static bool IsTarget(NPC npc) => npc.type == NPCID.Paladin && (int)npc.ai[3] / 100 == Marker / 100;
+    internal static bool IsReloadedTarget(NPC npc) => IsTarget(npc) && npc.ai[3] is >= ReloadedMarker and < ReloadedMarker + 5;
+
+    public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
+        IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
 
     public override bool PreAI(NPC npc)
     {
@@ -125,8 +130,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             else companionHitObserved = true;
             return;
         }
-        if (companionStep >= companionItems.Length * 4 || target.ai[3] != LoopbackCompanionTarget.Marker + companionStep) return;
-        Item item = companionItems[companionStep / 4];
+        bool reloaded = LoopbackCompanionTarget.IsReloadedTarget(target);
+        int kind = reloaded ? 1 + (companionStep - CompanionReloadedUseStep) / 2 : companionStep / 4;
+        int marker = reloaded ? LoopbackCompanionTarget.ReloadedMarker + kind - 1 : LoopbackCompanionTarget.Marker + companionStep;
+        if (kind < 0 || kind >= companionItems.Length || target.ai[3] != marker) return;
+        Item item = companionItems[kind];
         bool contact = item.ModItem is SmallArtifactPendant or FurnaceAshSpiritContract or CelestialPuppetToken;
         if (contact ? projectile.type != item.shoot : projectile.ModProjectile is not ContractSpiritBolt) return;
         if (companionStep == LoopbackCompanionTarget.MovingStep && System.Math.Abs(target.velocity.Y) < LoopbackCompanionTarget.PatrolSpeed)
@@ -600,10 +608,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         return !Main.tile[CompanionWallX, CompanionWallY].HasTile;
     }
 
-    private NPC PrepareCompanionTarget(Player local)
+    private NPC PrepareCompanionTarget(Player local, int? reloadedMarker = null)
     {
         Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
-        if (local != null)
+        if (local != null && (reloadedMarker == null || local.whoAmI == 0))
         {
             bool firstFrame = companionReturnPosition == null;
             companionReturnPosition ??= local.Center;
@@ -612,7 +620,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
         }
 
-        int marker = LoopbackCompanionTarget.Marker + companionStep;
+        int marker = reloadedMarker ?? LoopbackCompanionTarget.Marker + companionStep;
         if (local == null)
         {
             foreach (NPC other in Main.ActiveNPCs)
@@ -625,25 +633,28 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (local == null && !companionTargetSpawned)
         {
-            if (!UpdateCompanionCraftingStation(companionItems[companionStep / 4], place: true)) return null;
-            for (int x = CompanionWallX; x < CompanionWallX + CompanionWallWidth; x++)
-            for (int offset = -CompanionWallRadius; offset <= CompanionWallRadius; offset++)
+            if (reloadedMarker == null)
             {
-                if (!Main.tile[x, CompanionWallY + offset].HasTile) continue;
-                FailWipe("the companion wall fixture needs an empty tile area");
-                return null;
+                if (!UpdateCompanionCraftingStation(companionItems[companionStep / 4], place: true)) return null;
+                for (int x = CompanionWallX; x < CompanionWallX + CompanionWallWidth; x++)
+                for (int offset = -CompanionWallRadius; offset <= CompanionWallRadius; offset++)
+                {
+                    if (!Main.tile[x, CompanionWallY + offset].HasTile) continue;
+                    FailWipe("the companion wall fixture needs an empty tile area");
+                    return null;
+                }
             }
-            Vector2 targetPosition = origin + new Vector2(420, 0);
+            Vector2 targetPosition = origin + new Vector2(reloadedMarker == null ? 420 : 340, 0);
             int index = NPC.NewNPC(Main.player[0].GetSource_FromThis(), (int)targetPosition.X, (int)targetPosition.Y,
                 NPCID.Paladin, ai2: targetPosition.Y, ai3: marker);
             if (index >= Main.maxNPCs) return null;
             NPC target = Main.npc[index];
             target.Center = targetPosition;
             target.netUpdate = true;
-            SetCompanionWall(true);
+            if (reloadedMarker == null) SetCompanionWall(true);
             companionTargetSpawned = true;
         }
-        if (!companionWallConfirmed && !Main.tile[CompanionWallX, CompanionWallY].HasTile) return null;
+        if (reloadedMarker == null && !companionWallConfirmed && !Main.tile[CompanionWallX, CompanionWallY].HasTile) return null;
         foreach (NPC npc in Main.ActiveNPCs)
             if (LoopbackCompanionTarget.IsTarget(npc) && npc.ai[3] == marker) return npc;
         return null;
@@ -961,6 +972,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (local == owner) local.ClearBuff(companionItems[0].buffType);
             Report($"Loopback spirit marks cleanup {role}");
             companionActionTaken = companionManaChecked = false;
+            companionTargetSpawned = companionHitObserved = false;
             companionStep++;
             return;
         }
@@ -1034,6 +1046,13 @@ public sealed partial class LocalMultiplayerAuditSystem
         int savedSlot = CompanionSavedItemSlot + kind;
         int slots = kind == 5 ? 2 : 1;
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
+        NPC target = summon ? PrepareCompanionTarget(local, LoopbackCompanionTarget.ReloadedMarker + kind - 1) : null;
+        if (summon && target == null) return;
+        if (summon && local == owner && owner.MinionAttackTargetNPC != target.whoAmI)
+        {
+            owner.MinionAttackTargetNPC = target.whoAmI;
+            NetMessage.SendData(MessageID.MinionAttackTargetUpdate, number: owner.whoAmI);
+        }
 
         int ownCount = 0, peerCount = 0;
         foreach (Projectile shot in Main.ActiveProjectiles)
@@ -1070,6 +1089,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                         return;
                     }
                     local.armor[CompanionAccessorySlot] = new Item(ItemID.PygmyNecklace);
+                    NetMessage.SendData(MessageID.SyncEquipment, number: local.whoAmI,
+                        number2: PlayerItemSlotID.Armor0 + CompanionAccessorySlot);
                     companionAccessoryEquipped = true;
                     return;
                 }
@@ -1080,20 +1101,38 @@ public sealed partial class LocalMultiplayerAuditSystem
                 QueueCompanionInput(local, carried, 0);
             }
             else
+            {
                 local.ClearBuff(expected.buffType);
+                local.MinionAttackTargetNPC = -1;
+                NetMessage.SendData(MessageID.MinionAttackTargetUpdate, number: local.whoAmI);
+            }
 
             companionActionTaken = true;
             return;
         }
         if (ownCount != (summon ? 1 : 0) || peerCount != 1
+            || summon && (target.life >= target.lifeMax || localOwner && !companionHitObserved)
             || localOwner && (local.HasBuff(expected.buffType) != summon
                 || local.slotsMinions != (summon ? slots : 0) || summon && !companionManaChecked))
         {
+            if (++companionObservations % 300 == 0)
+                Report($"Loopback reloaded spirit waiting {role} step={companionStep} count={ownCount}/{peerCount} life={target?.life} hit={companionHitObserved} slots={owner.slotsMinions}/{owner.maxMinions}");
             companionStableFrames = 0;
             return;
         }
         if (++companionStableFrames < 60) return;
 
+        if (summon)
+            Report($"Loopback reloaded spirit hit {role} kind={kind} life={target.life}");
+        if (!summon && local == null)
+        {
+            foreach (NPC fixture in Main.ActiveNPCs)
+            {
+                if (!LoopbackCompanionTarget.IsReloadedTarget(fixture)) continue;
+                fixture.active = false;
+                NetMessage.SendData(MessageID.SyncNPC, number: fixture.whoAmI);
+            }
+        }
         if (localOwner && !summon)
         {
             if (!ReferenceEquals(local.inventory[CompanionHotbarSlot], companionCraftedItem))
@@ -1105,13 +1144,27 @@ public sealed partial class LocalMultiplayerAuditSystem
             local.inventory[CompanionHotbarSlot] = companionPreviousItem;
             local.selectedItem = companionPreviousSelection;
             local.statMana = companionPreviousMana;
-            if (kind == 5) local.armor[CompanionAccessorySlot].TurnToAir();
+            if (kind == 5)
+            {
+                local.armor[CompanionAccessorySlot].TurnToAir();
+                NetMessage.SendData(MessageID.SyncEquipment, number: local.whoAmI,
+                    number2: PlayerItemSlotID.Armor0 + CompanionAccessorySlot);
+            }
         }
         Report($"Loopback reloaded spirit {role} kind={kind} owner={ownCount} peer={peerCount} slots={(summon ? slots : 0)}");
         companionStableFrames = 0;
         companionActionTaken = companionManaChecked = false;
+        companionTargetSpawned = companionHitObserved = false;
         companionStep++;
-        if (kind == 5 && !summon) role = null;
+        if (kind == 5 && !summon)
+        {
+            if (local != null && companionReturnPosition is { } position)
+            {
+                PinCompanionPlayer(local, position);
+                NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+            }
+            role = null;
+        }
     }
 
     private bool CheckArchivedSoulCapacity(Player player, Item item)
