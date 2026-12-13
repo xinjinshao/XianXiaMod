@@ -182,7 +182,9 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionIronShardStep = 86;
     private const int CompanionIronShardReducedStep = 88;
     private const int CompanionIronShardContactStep = 90;
+    private const int CompanionIronShardWallStep = 92;
     private bool companionIronNeighborsSpawned, companionIronSawBothNeighbors, companionIronDashSeen;
+    private bool companionIronCancelled;
     private int companionIronWarningFrames, companionIronOverlapFrames;
     private bool companionPuppetDash, companionPuppetJump, companionPuppetBolt;
     private bool companionPuppetOpeningWarning, companionPuppetJumpWarning;
@@ -1453,6 +1455,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool ironShard = companionStep >= CompanionIronShardStep;
         bool reducedIronSwarm = companionStep == CompanionIronShardReducedStep;
         bool ironContact = companionStep == CompanionIronShardContactStep;
+        bool ironWall = companionStep == CompanionIronShardWallStep;
         bool puppet = companionStep >= CompanionCelestialPuppetStep && !ironShard;
         bool puppetOpeningContact = companionStep == CompanionCelestialPuppetOpeningContactStep;
         bool puppetShotHit = companionStep == CompanionCelestialPuppetShotHitStep;
@@ -1511,7 +1514,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if ((moonbone && companionStep < CompanionMoonboneRangeStep)
                 || companionStep == CompanionArchiveEchoStep + 1 || (archiveSoul && companionStep < CompanionArchiveSoulWallStep)
                 || (puppet && companionStep < CompanionCelestialPuppetShotHitStep)
-                || (ironShard && companionStep < CompanionIronShardContactStep))
+                || (ironShard && companionStep < CompanionIronShardWallStep))
             {
                 companionMoonboneBolt = companionMoonboneDash = companionMoonbonePastLane = companionMoonboneClean = false;
                 companionMoonboneCancelled = companionMoonboneBlockedVerified = companionMoonboneFreshWarning = false;
@@ -1527,6 +1530,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionPuppetOpeningWarning = companionPuppetJumpWarning = false;
                 companionPuppetWarningFrames = companionPuppetOverlapFrames = 0;
                 companionIronNeighborsSpawned = companionIronSawBothNeighbors = companionIronDashSeen = false;
+                companionIronCancelled = false;
                 companionIronWarningFrames = companionIronOverlapFrames = 0;
                 companionPuppetCancelled = false;
                 companionPuppetWallVerified = companionPuppetRebuilding = false;
@@ -1560,6 +1564,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (puppetWall && !companionPuppetRebuilding) target = left;
         if (ironContact && companionLockedAttackWarned)
             target = companionIronWarningFrames < 15 ? origin : left;
+        if (ironWall) target = left;
         if (moonboneRange && companionMoonboneWarningFrames >= 6 && !companionMoonboneReturning)
             target = outside;
         if (companionLarvaLeapt)
@@ -1603,7 +1608,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     ironShard ? ModContent.NPCType<IronShardSpirit>() : puppet ? ModContent.NPCType<CelestialPuppet>()
                         : archiveSoul ? ModContent.NPCType<ArchivedImmortalSoul>() : archiveEcho ? ModContent.NPCType<ScriptureArchiveEcho>()
                         : moonbone ? ModContent.NPCType<MoonboneCultivator>() : ModContent.NPCType<StarAbyssLarva>(),
-                    ai3: ironContact ? LoopbackCompanionTarget.IronShardContactMarker
+                    ai3: ironContact || ironWall ? LoopbackCompanionTarget.IronShardContactMarker
                         : ironShard ? LoopbackCompanionTarget.IronShardMarker
                         : puppetContact || puppetWall ? LoopbackCompanionTarget.CelestialPuppetContactMarker
                         : puppet ? LoopbackCompanionTarget.CelestialPuppetMarker
@@ -1887,6 +1892,18 @@ public sealed partial class LocalMultiplayerAuditSystem
                         break;
                     }
                 }
+                if (ironWall && local == null && companionIronWarningFrames == 7)
+                {
+                    for (int y = wallY; y < wallY + wallHeight; y++)
+                    {
+                        if (!Main.tile[wallX, y].HasTile) continue;
+                        FailWipe("the iron shard wall audit needs empty tiles");
+                        return;
+                    }
+                    for (int y = wallY; y < wallY + wallHeight; y++) Main.tile[wallX, y].ResetToType(TileID.Stone);
+                    NetMessage.SendTileSquare(-1, wallX, wallY, 1, wallHeight);
+                    companionAttackWallPlaced = true;
+                }
                 int nearbyNeighbors = 0;
                 foreach (NPC neighbor in Main.ActiveNPCs)
                 {
@@ -1905,6 +1922,28 @@ public sealed partial class LocalMultiplayerAuditSystem
                     || owner.HasBuff(disorder) || peer.HasBuff(disorder))
                 {
                     FailWipe($"unexpected iron shard audit damage: target={owner.statLife}, observer={peer.statLife}");
+                    return;
+                }
+                if (ironWall)
+                {
+                    using var phase = new MemoryStream();
+                    using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) npc.ModNPC.SendExtraAI(writer);
+                    bool wallPresent = WorldGen.SolidTile(wallX, CompanionWallY);
+                    if (wallPresent && phase.GetBuffer()[13] == 0 && companionIronWarningFrames <= 18)
+                        companionIronCancelled = true;
+                    if (npc.velocity != Vector2.Zero || Vector2.DistanceSquared(npc.Center, origin) > 4f)
+                    {
+                        FailWipe("the iron shard moved after the swarm dash was interrupted");
+                        return;
+                    }
+                    if (!wallPresent || !companionIronCancelled || nearbyNeighbors != 2 || companionIronWarningFrames < 40) return;
+                    if (local == null && npc.localAI[0] != 0f)
+                    {
+                        FailWipe("the iron shard retained its buildup with sight blocked");
+                        return;
+                    }
+                    Report($"Loopback iron shard wall {role} neighbors=2 target=400 observer=400");
+                    companionStep++;
                     return;
                 }
                 if (ironContact)
