@@ -20,6 +20,8 @@ public partial class LocalMultiplayerAuditSystem
     private const int CompanionGardenVineFarStep = 112;
     private const int CompanionSummonedVineStep = 114;
     private const int CompanionSummonedVineSourceLossStep = 116;
+    private const int CompanionSummonedSoulStep = 124;
+    private const int CompanionSummonedSoulHitStep = 126;
     private bool companionSpiritBoltSeen;
     private bool companionBatWarningCancelled;
     private bool companionBatWallVerified, companionBatRebuilding;
@@ -34,21 +36,25 @@ public partial class LocalMultiplayerAuditSystem
     private void CheckCompanionSpiritBolt(Player owner, Player peer, Player local)
     {
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
-        bool vine = companionStep >= CompanionGardenVineStep;
-        bool summonedVine = companionStep >= CompanionSummonedVineStep;
-        string enemy = summonedVine ? "summoned vine" : vine ? "garden vine" : "talisman bat";
-        float targetDistance = vine ? 208f : 112f;
-        float boltSpeed = vine ? 6f : 5f;
-        int warningTick = vine ? 105 : 95;
-        bool IsAuditNpc(NPC npc) => vine ? LoopbackCompanionTarget.IsGardenVine(npc)
-            : LoopbackCompanionTarget.IsTalismanBat(npc);
+        bool soul = companionStep >= CompanionSummonedSoulStep;
+        bool vine = companionStep is >= CompanionGardenVineStep and <= CompanionSummonedVineSourceLossStep + 1;
+        bool summonedVine = vine && companionStep >= CompanionSummonedVineStep;
+        bool summoned = soul || summonedVine;
+        string enemy = soul ? "summoned soul" : summonedVine ? "summoned vine" : vine ? "garden vine" : "talisman bat";
+        float targetDistance = vine || soul ? 208f : 112f;
+        float boltSpeed = soul ? 7f : vine ? 6f : 5f;
+        int warningTick = soul ? 70 : vine ? 105 : 95;
+        bool IsAuditNpc(NPC npc) => soul ? LoopbackCompanionTarget.IsSummonedSoul(npc)
+            : vine ? LoopbackCompanionTarget.IsGardenVine(npc) : LoopbackCompanionTarget.IsTalismanBat(npc);
+        bool IsAuditParent(NPC npc) => soul ? LoopbackCompanionTarget.IsSummonedSoulParent(npc)
+            : summonedVine && LoopbackCompanionTarget.IsGardenVineParent(npc);
         Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
         Vector2 left = origin - Vector2.UnitX * targetDistance;
         Vector2 right = origin + Vector2.UnitX * targetDistance;
         Vector2 observer = origin + Vector2.UnitY * 144f;
         int wallX = Main.spawnTileX - 4, wallY = CompanionWallY - 2;
         const int wallHeight = 5;
-        bool IsBolt(Projectile bolt) => bolt.ModProjectile is EnemySpiritBoltProjectile
+        bool IsBolt(Projectile bolt) => (soul ? bolt.ModProjectile is BossSpiritBoltProjectile : bolt.ModProjectile is EnemySpiritBoltProjectile)
             && Vector2.DistanceSquared(bolt.Center, origin) < 240f * 240f;
 
         if (companionStep % 2 != 0)
@@ -57,7 +63,7 @@ public partial class LocalMultiplayerAuditSystem
             {
                 foreach (NPC npc in Main.ActiveNPCs)
                 {
-                    if (!IsAuditNpc(npc) && !(summonedVine && LoopbackCompanionTarget.IsGardenVineParent(npc))) continue;
+                    if (!IsAuditNpc(npc) && !IsAuditParent(npc)) continue;
                     npc.active = false;
                     NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
                 }
@@ -75,7 +81,7 @@ public partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
             Report($"Loopback {enemy} cleanup {role} step={companionStep}");
-            if (companionStep > (vine ? CompanionSummonedVineSourceLossStep : CompanionTalismanBatWallStep))
+            if (companionStep > (soul ? CompanionSummonedSoulHitStep : vine ? CompanionSummonedVineSourceLossStep : CompanionTalismanBatWallStep))
             {
                 role = null;
                 return;
@@ -90,7 +96,7 @@ public partial class LocalMultiplayerAuditSystem
             return;
         }
 
-        bool expectHit = companionStep == (vine ? CompanionGardenVineHitStep : CompanionTalismanBatHitStep);
+        bool expectHit = companionStep is CompanionGardenVineHitStep or CompanionTalismanBatHitStep or CompanionSummonedSoulHitStep;
         bool expectSourceLoss = companionStep == CompanionSummonedVineSourceLossStep;
         bool expectWall = companionStep == CompanionTalismanBatWallStep;
         bool expectRangeCancel = companionStep is CompanionGardenVineNearStep or CompanionGardenVineFarStep;
@@ -148,22 +154,25 @@ public partial class LocalMultiplayerAuditSystem
                     || Vector2.DistanceSquared(owner.Center, left) > 256f
                     || Vector2.DistanceSquared(peer.Center, observer) > 256f) return;
                 var source = owner.GetSource_FromThis();
-                if (summonedVine)
+                if (summoned)
                 {
                     int parentSlot = NPC.NewNPC(source, (int)origin.X, (int)origin.Y - 224,
-                        ModContent.NPCType<GreenwoodMedicineKingEcho>(), ai3: LoopbackCompanionTarget.GardenVineParentMarker,
+                        soul ? ModContent.NPCType<MoonboneImmortal>() : ModContent.NPCType<GreenwoodMedicineKingEcho>(),
+                        ai3: soul ? LoopbackCompanionTarget.SummonedSoulParentMarker : LoopbackCompanionTarget.GardenVineParentMarker,
                         Target: owner.whoAmI);
                     if (parentSlot >= Main.maxNPCs)
                     {
-                        FailWipe("Unable to spawn the vine's Medicine King source");
+                        FailWipe($"Unable to spawn the {enemy} source");
                         return;
                     }
                     Main.npc[parentSlot].netUpdate = true;
                     source = Main.npc[parentSlot].GetSource_FromAI();
                 }
                 int slot = NPC.NewNPC(source, (int)origin.X, (int)origin.Y,
-                    vine ? ModContent.NPCType<HerbGardenVineSpirit>() : ModContent.NPCType<TalismanBat>(),
-                    ai3: vine ? LoopbackCompanionTarget.GardenVineMarker : LoopbackCompanionTarget.TalismanBatMarker,
+                    soul ? ModContent.NPCType<ArchivedImmortalSoul>() : vine ? ModContent.NPCType<HerbGardenVineSpirit>()
+                        : ModContent.NPCType<TalismanBat>(),
+                    ai3: soul ? LoopbackCompanionTarget.SummonedSoulMarker : vine ? LoopbackCompanionTarget.GardenVineMarker
+                        : LoopbackCompanionTarget.TalismanBatMarker,
                     Target: owner.whoAmI);
                 if (slot >= Main.maxNPCs)
                 {
@@ -194,7 +203,7 @@ public partial class LocalMultiplayerAuditSystem
                 using var writer = new BinaryWriter(packet);
                 using var reader = new BinaryReader(packet);
                 npc.ModNPC.SendExtraAI(writer);
-                packet.Position = vine ? 13 : 0;
+                packet.Position = vine || soul ? 13 : 0;
                 int remaining = reader.ReadByte();
                 if (companionLockedAttackWarned)
                 {
@@ -222,17 +231,22 @@ public partial class LocalMultiplayerAuditSystem
                     FailWipe($"Unexpected {enemy} warning: {remaining} frames, aim {aim}");
                     return;
                 }
-                if (summonedVine)
+                if (summoned)
                 {
                     packet.Position = 0;
                     bool bound = reader.ReadBoolean();
                     int parentSlot = reader.ReadInt16();
                     long session = reader.ReadInt64();
-                    if (!bound || parentSlot < 0 || parentSlot >= Main.maxNPCs || session <= 0
-                        || !Main.npc[parentSlot].active || !LoopbackCompanionTarget.IsGardenVineParent(Main.npc[parentSlot])
-                        || ((GreenwoodMedicineKingEcho)Main.npc[parentSlot].ModNPC).SummonSession != session)
+                    NPC parent = parentSlot >= 0 && parentSlot < Main.maxNPCs ? Main.npc[parentSlot] : null;
+                    long parentSession = parent?.ModNPC switch
                     {
-                        FailWipe($"Invalid summoned vine source on {role}: slot={parentSlot}, session={session}");
+                        MoonboneImmortal moon => moon.SummonSession,
+                        GreenwoodMedicineKingEcho king => king.SummonSession,
+                        _ => 0
+                    };
+                    if (!bound || parent?.active != true || !IsAuditParent(parent) || session <= 0 || session != parentSession)
+                    {
+                        FailWipe($"Invalid {enemy} source on {role}: slot={parentSlot}, session={session}");
                         return;
                     }
                 }

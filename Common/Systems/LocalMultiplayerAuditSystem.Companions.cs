@@ -60,6 +60,8 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int GardenVineParentMarker = 6208;
     internal const int CloudlingMarker = 6209;
     internal const int CloudlingParentMarker = 6210;
+    internal const int SummonedSoulMarker = 6211;
+    internal const int SummonedSoulParentMarker = 6212;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -87,13 +89,15 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
         npc.ModNPC is GreenwoodMedicineKingEcho && npc.ai[3] == GardenVineParentMarker;
     internal static bool IsCloudling(NPC npc) => npc.ModNPC is TribulationCloudling && npc.ai[3] == CloudlingMarker;
     internal static bool IsCloudlingParent(NPC npc) => npc.ModNPC is TribulationCloudAvatar && npc.ai[3] == CloudlingParentMarker;
+    internal static bool IsSummonedSoul(NPC npc) => npc.ModNPC is ArchivedImmortalSoul && npc.ai[3] == SummonedSoulMarker;
+    internal static bool IsSummonedSoulParent(NPC npc) => npc.ModNPC is MoonboneImmortal && npc.ai[3] == SummonedSoulParentMarker;
 
     public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
         IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
 
     public override bool PreAI(NPC npc)
     {
-        if (IsGardenVineParent(npc) || IsCloudlingParent(npc))
+        if (IsGardenVineParent(npc) || IsCloudlingParent(npc) || IsSummonedSoulParent(npc))
         {
             npc.velocity = Vector2.Zero;
             npc.damage = 0;
@@ -106,7 +110,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
             npc.damage = 0;
             return npc.ModNPC is TribulationCloudling { HasValidSummonTargetForShot: false };
         }
-        if (IsTalismanBat(npc) || IsGardenVine(npc))
+        if (IsTalismanBat(npc) || IsGardenVine(npc) || IsSummonedSoul(npc))
         {
             if (npc.ModNPC is HerbGardenVineSpirit { HasValidSummonTargetForShot: false }) return true;
             npc.Center = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);
@@ -368,7 +372,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
         Player local = server ? null : Main.LocalPlayer;
-        if (companionStep >= CompanionCloudlingStep)
+        if (companionStep is >= CompanionCloudlingStep and < CompanionSummonedSoulStep)
         {
             CheckCompanionCloudling(owner, peer, local);
             return;

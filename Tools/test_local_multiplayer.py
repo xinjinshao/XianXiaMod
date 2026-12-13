@@ -976,6 +976,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "garden-vine-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_CLOUDLING_ONLY") == "1":
                 (save / "cloudling-only.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_SUMMONED_SOUL_ONLY") == "1":
+                (save / "summoned-soul-only.enabled").touch()
         elif pills:
             (save / "pills.enabled").touch()
         elif ammo:
@@ -1424,13 +1426,18 @@ def run(engine, dotnet, package, readers, world):
             print("Verified live cloudling collision and source loss before and after lightning release", flush=True)
             return
         garden_vine = os.environ.get("XIANXIA_TEST_GARDEN_VINE_ONLY") == "1"
-        if companions and (garden_vine or os.environ.get("XIANXIA_TEST_TALISMAN_BAT_ONLY") == "1"):
+        summoned_soul = os.environ.get("XIANXIA_TEST_SUMMONED_SOUL_ONLY") == "1"
+        if companions and (summoned_soul or garden_vine or os.environ.get("XIANXIA_TEST_TALISMAN_BAT_ONLY") == "1"):
             roles = ("server", "Reader0", "Reader1")
-            enemy = "garden vine" if garden_vine else "talisman bat"
-            cases = (((106, "dodge"), (108, "hit"), (110, "range"), (112, "range"), (114, "dodge"), (116, "source loss")) if garden_vine
-                     else ((100, "dodge"), (102, "hit"), (104, "wall")))
+            if summoned_soul:
+                enemy, cases = "summoned soul", ((124, "dodge"), (126, "hit"))
+            elif garden_vine:
+                enemy = "garden vine"
+                cases = ((106, "dodge"), (108, "hit"), (110, "range"), (112, "range"), (114, "dodge"), (116, "source loss"))
+            else:
+                enemy, cases = "talisman bat", ((100, "dodge"), (102, "hit"), (104, "wall"))
             for step, result in cases:
-                case_enemy = "summoned vine" if step >= 114 else enemy
+                case_enemy = "summoned vine" if step in (114, 116) else enemy
                 for role in roles[1:]:
                     (root / role / f"companion-{step}.enabled").touch()
                 for role in roles[1:]:
