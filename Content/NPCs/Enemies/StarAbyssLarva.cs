@@ -128,10 +128,9 @@ public class StarAbyssLarva : ModNPC
                 NPC.netUpdate = true;
             }
         }
-        int untilLeap = (int)Math.Max(LeapWindup - NPC.localAI[0], NPC.localAI[1]);
         // The recovery branch cannot launch until the frame after it reaches zero.
-        if (untilLeap == 0) untilLeap = 1;
-        int remaining = canSeeTarget && untilLeap is > 0 and <= LeapWarningDuration ? untilLeap : 0;
+        int untilLeap = (int)Math.Max(LeapWindup - NPC.localAI[0], NPC.localAI[1] + 1f);
+        int remaining = canSeeTarget && untilLeap <= LeapWarningDuration ? untilLeap : 0;
         if (remaining > 0 && leapWarning == 0)
             leapDirection = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX);
         SetLeapWarning(remaining);

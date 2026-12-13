@@ -645,7 +645,16 @@ Check(repeatLarva.NPC.velocity == Vector2.Zero && repeatLarva.NPC.localAI[0] == 
 for (int frame = 0; frame < 90; frame++) repeatLarva.PostAI();
 Check(repeatLarva.NPC.velocity == new Vector2(-8, -4), "A fresh warning acquires the new direction.");
 Main.player[0].Center = new(100, 0);
-for (int frame = 0; frame < 90; frame++) repeatLarva.PostAI();
+for (int frame = 1; frame <= 90; frame++)
+{
+    repeatLarva.PostAI();
+    using var packet = new MemoryStream();
+    using (var writer = new BinaryWriter(packet, System.Text.Encoding.UTF8, true))
+        repeatLarva.SendExtraAI(writer);
+    int expected = frame < 66 ? 0 : 91 - frame;
+    Check(packet.GetBuffer()[0] == expected,
+        $"Repeated leap warning matches the time until launch on recovery frame {frame}.");
+}
 Check(repeatLarva.NPC.localAI[1] == 0 && repeatLarva.NPC.velocity == new Vector2(-8, -4),
     "The last recovery frame does not launch a second leap.");
 repeatLarva.PostAI();
