@@ -72,6 +72,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             return;
         }
+        if (catalogEquipmentItem != null && !CheckCatalogEquipment(Main.LocalPlayer)) return;
         if (catalogTicks > 0 && ++catalogTicks < 20) return;
         if (catalogTicks > 0) catalogIndex++;
         catalogTicks = 0;
@@ -115,6 +116,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         catalogSnapshot = CatalogInventory();
         Report($"Loopback catalog roll {role} {bag.Name} {catalogSnapshot}");
+        if (File.Exists(Path.Combine(Main.SavePath, "catalog-equipment.enabled")))
+        {
+            catalogEquipmentItem = inventory.Single(item => item.ModItem is ExpertBossAccessory);
+            catalogEquipmentTicks = 0;
+        }
         catalogTicks = 1;
     }
 }

@@ -1129,6 +1129,8 @@ def run(engine, dotnet, package, readers, world):
                     (save / "reconnect.enabled").touch()
         elif catalog:
             (save / "catalog.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_EXPERT_EQUIPMENT") == "1":
+                (save / "catalog-equipment.enabled").touch()
         args = [dotnet, "tModLoader.dll", "-nosteam", "-xianxia-loopback", "-tmlsavedirectory", save,
                 "-modpath", mods, "-port", port, "-pass", password, *extra]
         with (root / ((log_name or role) + ".log")).open("wb") as log:
@@ -1206,7 +1208,12 @@ def run(engine, dotnet, package, readers, world):
         for name in peers:
             (root / name / "catalog-finish.enabled").touch()
             wait_for(name, f"Loopback catalog isolated {name}")
-            verify_catalog((root / (name + ".log")).read_text(encoding="utf8", errors="replace"), name)
+            log = (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+            verify_catalog(log, name)
+            if os.environ.get("XIANXIA_TEST_EXPERT_EQUIPMENT") == "1":
+                rows = re.findall(rf"Loopback expert accessory {name} (\w+) equipped duplicate vanity", log)
+                if sorted(rows) != sorted(expert for expert, _ in BAG_RULES.values()):
+                    raise RuntimeError(f"{name}: missing expert equipment samples: {rows}")
 
     try:
         copy = fixture(world, root / "server" / "Worlds", ".twld")
