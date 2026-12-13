@@ -14,6 +14,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int MonumentPlacementStart = 190;
     private const int MonumentBreakStep = MonumentPlacementStart + 12;
     private const int MonumentPlacementEnd = MonumentBreakStep + 1;
+    private const int MonumentFullInventory = MonumentPlacementEnd + 1;
     private const int DecorationPlacementSlot = 0;
     private static readonly string[] MonumentPlacementNames =
     [
@@ -51,6 +52,11 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void CheckRareDecorationPlacement(bool server, Player owner, Player peer, Player local)
     {
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
+        if (companionStep >= MonumentFullInventory)
+        {
+            CheckDecorationPickup(server, owner, peer, MonumentPlacementNames, MonumentFullInventory, "monument pickup");
+            return;
+        }
         if (companionStep is DecorationPlacementEnd or MonumentPlacementEnd)
         {
             if (local == owner)
@@ -61,7 +67,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerControls, number: owner.whoAmI);
             }
             Report($"Loopback decoration placement {role} restored");
-            role = null;
+            if (IsMonumentPlacement) companionStep++;
+            else role = null;
             return;
         }
 

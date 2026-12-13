@@ -1469,6 +1469,12 @@ def run(engine, dotnet, package, readers, world):
                 (root / role / f"companion-{end}.enabled").touch()
             for role in roles:
                 wait_for(role, f"Loopback decoration placement {role} restored")
+            if monuments:
+                for step in range(end + 1, end + 4):
+                    for role in roles:
+                        (root / role / f"companion-{step}.enabled").touch()
+                    for role in roles:
+                        wait_for(role, f"Loopback monument pickup verified {role} step={step}")
             print(f"Verified live hotbar placement for {len(names)} decorations", flush=True)
             return
         saved_pet = os.environ.get("XIANXIA_TEST_SAVED_RARE_PET")

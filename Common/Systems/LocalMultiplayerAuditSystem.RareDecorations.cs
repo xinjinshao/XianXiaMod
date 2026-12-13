@@ -32,7 +32,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!owner.active || !peer.active) return;
         if (companionStep >= DecorationFullInventory)
         {
-            CheckRareDecorationPickup(server, owner, peer);
+            CheckDecorationPickup(server, owner, peer, DecorationNames, DecorationFullInventory, "rare decorations");
             return;
         }
         int top = Main.spawnTileY - 35;
@@ -126,12 +126,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         companionStep++;
     }
 
-    private void CheckRareDecorationPickup(bool server, Player owner, Player peer)
+    private void CheckDecorationPickup(bool server, Player owner, Player peer, string[] names, int fullStep, string report)
     {
-        decorationPickupTypes ??= DecorationNames.Select(name => Mod.Find<ModItem>(name).Type).ToArray();
-        bool full = companionStep == DecorationFullInventory;
+        decorationPickupTypes ??= names.Select(name => Mod.Find<ModItem>(name).Type).ToArray();
+        bool full = companionStep == fullStep;
         bool collecting = !server && Main.LocalPlayer == owner;
-        if (companionStep == DecorationPickupCleanup)
+        if (companionStep == fullStep + 2)
         {
             if (collecting)
             {
@@ -139,7 +139,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 PinCompanionPlayer(owner, companionReturnPosition.Value);
                 NetMessage.SendData(MessageID.PlayerControls, number: owner.whoAmI);
             }
-            Report($"Loopback rare decorations verified {role} step={companionStep}");
+            Report($"Loopback {report} verified {role} step={companionStep}");
             role = null;
             return;
         }
@@ -147,7 +147,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (full)
             {
-                companionReturnPosition = owner.Center;
+                companionReturnPosition ??= owner.Center;
                 decorationOriginalInventory = owner.inventory.Take(50).ToArray();
                 decorationFullContact = new bool[decorationPickupTypes.Length];
                 for (int i = 0; i < decorationOriginalInventory.Length; i++)
@@ -176,7 +176,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool ready = frame >= DecorationPickupTicks * decorationPickupTypes.Length;
         if (full && collecting && ready && Array.Exists(decorationFullContact, contact => !contact))
         {
-            FailWipe("The full-inventory player did not reach every available rare decoration");
+            FailWipe($"The full-inventory player did not reach every available drop during {report}");
             return;
         }
         foreach (int type in decorationPickupTypes)
@@ -188,13 +188,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             int spectator = peer.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
             if (world > 1 || held > 1 || spectator > 0 || full && (world != 1 || held != 0))
             {
-                FailWipe($"Invalid rare decoration pickup on {role}: type={type}, world={world}, held={held}, peer={spectator}");
+                FailWipe($"Invalid {report} on {role}: type={type}, world={world}, held={held}, peer={spectator}");
                 return;
             }
             ready &= world == (full ? 1 : 0) && held == (full ? 0 : 1);
         }
         if (!ready) return;
-        Report($"Loopback rare decorations verified {role} step={companionStep}");
+        Report($"Loopback {report} verified {role} step={companionStep}");
         companionPositionFrames = 0;
         companionStep++;
     }
