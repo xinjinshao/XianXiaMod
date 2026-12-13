@@ -1,0 +1,134 @@
+using System;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
+using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Projectiles;
+
+namespace XianXia.Common.Systems;
+
+public sealed partial class LocalMultiplayerAuditSystem
+{
+    private const int CompanionRarePetStep = 150;
+    private const int RarePetSummon = 152;
+    private const int RarePetRepeat = 154;
+    private const int RarePetSwitch = 156;
+    private const int RarePetDismiss = 158;
+    private int rarePetHotbar = -1;
+    private int rarePetOriginalSelection;
+    private Item rarePetOriginalItem;
+    private Item rarePetItem;
+
+    internal void SetRarePetInput(Player player)
+    {
+        if (phase != Phase.Companions || player.whoAmI != 0 || player != Main.LocalPlayer
+            || Main.netMode != NetmodeID.MultiplayerClient || rarePetItem == null
+            || companionStep is not (RarePetSummon or RarePetRepeat or RarePetSwitch)) return;
+
+        player.selectedItem = rarePetHotbar;
+        player.controlUseItem = companionPositionFrames == 3;
+    }
+
+    private void CheckRarePets(Player owner, Player peer, Player local)
+    {
+        if (!owner.active || owner.dead || !peer.active || peer.dead) return;
+        if (companionStep % 2 != 0)
+        {
+            companionPositionFrames = 0;
+            Report($"Loopback rare pets ready {role} step={companionStep}");
+            if (companionStep > RarePetDismiss)
+            {
+                if (local == owner)
+                {
+                    owner.inventory[rarePetHotbar] = rarePetOriginalItem;
+                    owner.selectedItem = rarePetOriginalSelection;
+                }
+                if (local != null && companionReturnPosition is { } position)
+                {
+                    PinCompanionPlayer(local, position);
+                    NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+                }
+                role = null;
+            }
+            else companionStep++;
+            return;
+        }
+
+        Vector2 origin = new(Main.spawnTileX * 16f, CompanionWallY * 16f);
+        if (local != null)
+        {
+            companionReturnPosition ??= local.Center;
+            PinCompanionPlayer(local, local == owner ? origin : origin + Vector2.UnitX * 96f);
+            if (companionPositionFrames % 5 == 0)
+                NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+        }
+        int frame = ++companionPositionFrames;
+        if (local == owner && frame == 1)
+        {
+            switch (companionStep)
+            {
+                case CompanionRarePetStep:
+                    rarePetHotbar = Array.FindIndex(owner.inventory, 0, 10, item => item.IsAir);
+                    if (rarePetHotbar < 0)
+                    {
+                        FailWipe("Rare pets require an empty hotbar slot");
+                        return;
+                    }
+                    rarePetOriginalSelection = owner.selectedItem;
+                    rarePetOriginalItem = owner.inventory[rarePetHotbar];
+                    break;
+                case RarePetSummon:
+                    rarePetItem = new Item(ModContent.ItemType<BlackFurnaceIronGolemPet>());
+                    owner.inventory[rarePetHotbar] = rarePetItem;
+                    break;
+                case RarePetSwitch:
+                    rarePetItem = new Item(ModContent.ItemType<SmallTabletPet>());
+                    owner.inventory[rarePetHotbar] = rarePetItem;
+                    break;
+                case RarePetDismiss:
+                    owner.ClearBuff(rarePetItem.buffType);
+                    break;
+            }
+        }
+
+        bool usingPet = companionStep is RarePetSummon or RarePetRepeat or RarePetSwitch;
+        if (local == owner && frame == 4 && usingPet
+            && (owner.itemAnimation <= 0 || owner.HeldItem != rarePetItem || rarePetItem.stack != 1))
+        {
+            FailWipe($"Rare pet use did not start at step {companionStep}");
+            return;
+        }
+        int golem = ModContent.ProjectileType<BlackFurnaceIronGolemPetProjectile>();
+        int tablet = ModContent.ProjectileType<SmallTabletPetProjectile>();
+        int expected = companionStep is RarePetSummon or RarePetRepeat ? golem
+            : companionStep == RarePetSwitch ? tablet : 0;
+        Projectile found = null;
+        foreach (Projectile pet in Main.ActiveProjectiles)
+        {
+            if (pet.type != golem && pet.type != tablet) continue;
+            if (pet.owner != owner.whoAmI || pet.damage != 0 || pet.hostile || pet.minion
+                || pet.minionSlots != 0 || !float.IsFinite(pet.Center.X + pet.Center.Y))
+            {
+                FailWipe($"Invalid rare pet on {role} at step {companionStep}");
+                return;
+            }
+            if (pet.hide && usingPet) continue;
+            if (found != null)
+            {
+                FailWipe($"Duplicate visible rare pets on {role} at step {companionStep}");
+                return;
+            }
+            found = pet;
+        }
+        if (frame < 40 || (found?.type ?? 0) != expected) return;
+        if (local == owner && rarePetItem != null
+            && (owner.HasBuff(rarePetItem.buffType) != usingPet || rarePetItem.stack != 1))
+        {
+            FailWipe($"Incorrect pet buff or item stack after step {companionStep}");
+            return;
+        }
+        Report($"Loopback rare pets verified {role} step={companionStep}");
+        companionStep++;
+    }
+}

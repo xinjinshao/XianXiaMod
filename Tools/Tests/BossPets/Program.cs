@@ -40,3 +40,27 @@ foreach (var entry in pets)
     Check(!pet.Projectile.hide && pet.Projectile.timeLeft == 2, "Remote pet becomes visible once the owner's buff arrives");
 }
 Console.WriteLine($"Boss pet deferred visibility: {assertions} assertions.");
+
+foreach (var entry in pets)
+{
+    Main.netMode = Terraria.ID.NetmodeID.Server;
+    Main.myPlayer = Main.maxPlayers;
+    var owner = new Player { whoAmI = 0, Buff = true };
+    Main.player[0] = owner;
+    ModProjectile pet = entry.Pet is SmallTabletPetProjectile ? new SmallTabletPetProjectile() : new BlackFurnaceIronGolemPetProjectile();
+    pet.SetDefaults();
+    pet.Projectile.owner = 0;
+    void ReceiveActivePacket() => pet.ReceiveExtraAI(new System.IO.BinaryReader(new System.IO.MemoryStream(new byte[] { 0 })));
+
+    ReceiveActivePacket();
+    pet.AI();
+    Check(pet.Projectile.active && !pet.Projectile.hide && pet.Projectile.timeLeft == 2,
+        "Server pet received through projectile sync follows the owner without a local spawn hook");
+
+    owner.State.ArtifactOwnerSession++;
+    ReceiveActivePacket();
+    pet.AI();
+    Check(!pet.Projectile.active && pet.Projectile.hide,
+        "A later sync packet cannot bind the pet to the next owner session");
+}
+Console.WriteLine($"Boss pet server receive: {assertions} assertions.");

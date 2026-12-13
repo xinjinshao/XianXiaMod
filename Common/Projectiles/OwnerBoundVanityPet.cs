@@ -9,9 +9,15 @@ public abstract class OwnerBoundVanityPet : ModProjectile {
     protected abstract int PetBuff { get; }
     private ArtifactProjectileOwnerBinding ownerBinding;
     private bool cancelled;
-    public override void OnSpawn(Terraria.DataStructures.IEntitySource source) => ownerBinding = ArtifactProjectileOwnerBinding.Capture(Projectile);
+    public override void OnSpawn(Terraria.DataStructures.IEntitySource source) =>
+        ArtifactProjectileOwnerBinding.CaptureOnce(Projectile, ref ownerBinding);
     public override void SendExtraAI(BinaryWriter writer) => writer.Write(cancelled);
-    public override void ReceiveExtraAI(BinaryReader reader) { bool stop = reader.ReadBoolean(); cancelled |= stop; }
+    public override void ReceiveExtraAI(BinaryReader reader)
+    {
+        cancelled |= reader.ReadBoolean();
+        if (Main.netMode == NetmodeID.Server)
+            ArtifactProjectileOwnerBinding.CaptureOnce(Projectile, ref ownerBinding);
+    }
     private static bool Finite(Vector2 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.LengthSquared());
     private bool ValidSlot => Main.player != null && Projectile.owner >= 0 && Projectile.owner < Main.maxPlayers && Projectile.owner < Main.player.Length;
     private bool ValidGeometry => Projectile.width == 24 && Projectile.height == 24 && Projectile.timeLeft > 0 && Projectile.timeLeft <= 180
