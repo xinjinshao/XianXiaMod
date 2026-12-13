@@ -172,7 +172,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionCelestialPuppetWallStep = 80;
     private bool companionPuppetDash, companionPuppetJump, companionPuppetBolt;
     private bool companionPuppetChargeSeen;
-    private bool companionPuppetCancelled;
+    private bool companionPuppetCancelled, companionPuppetWallVerified, companionPuppetRebuilding;
     private int companionPuppetWarningFrames, companionPuppetOverlapFrames;
     private Vector2 companionPuppetAim, companionPuppetChargeOrigin;
     private int companionSoulMovementFrames, companionSoulWarningFrames;
@@ -1528,7 +1528,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             target = origin + companionSoulAim * 120f;
         if (puppetContact && companionLockedAttackWarned)
             target = companionPuppetChargeOrigin + companionPuppetAim * (companionPuppetWarningFrames < 10 ? 0f : 90f);
-        if (puppetWall) target = left;
+        if (puppetWall && !companionPuppetRebuilding) target = left;
         if (moonboneRange && companionMoonboneWarningFrames >= 6 && !companionMoonboneReturning)
             target = outside;
         if (companionLarvaLeapt)
@@ -1628,6 +1628,29 @@ public sealed partial class LocalMultiplayerAuditSystem
         foreach (NPC npc in Main.ActiveNPCs)
         {
             if (!IsAuditNpc(npc)) continue;
+            if (puppetWall && companionPuppetWallVerified && !companionPuppetRebuilding)
+            {
+                if (WorldGen.SolidTile(wallX, CompanionWallY))
+                {
+                    if (local != null || !File.Exists(Path.Combine(Main.SavePath, "celestial-puppet-remove-wall.enabled"))) return;
+                    for (int y = wallY; y < wallY + wallHeight; y++) Main.tile[wallX, y].ClearEverything();
+                    NetMessage.SendTileSquare(-1, wallX, wallY, 1, wallHeight);
+                    companionAttackWallPlaced = false;
+                }
+                companionPuppetRebuilding = true;
+                companionLockedAttackWarned = false;
+                companionPuppetWarningFrames = 0;
+                return;
+            }
+            if (puppetWall && companionPuppetRebuilding)
+            {
+                companionPuppetWarningFrames++;
+                if (local == null && companionPuppetWarningFrames < 130 && (npc.velocity != Vector2.Zero || npc.localAI[1] != 2f))
+                {
+                    FailWipe("the celestial puppet moved or advanced its rotation before rebuilding the charge");
+                    return;
+                }
+            }
             if (puppet && !companionLockedAttackWarned)
             {
                 if (!companionPuppetDash && Vector2.DistanceSquared(npc.velocity, new Vector2(-7f, 0f)) < 0.1f
@@ -1717,6 +1740,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                     : Vector2.DistanceSquared(direction, -Vector2.UnitX) <= 0.0025f;
                 if (puppet)
                     expectedAim &= companionPuppetDash && companionPuppetJump && companionPuppetBolt;
+                if (puppet && companionPuppetRebuilding && local == null)
+                    expectedAim &= companionPuppetWarningFrames == 100 && remaining == 30;
                 if (archiveSoul && local == null)
                     expectedAim &= (direction.Y - (owner.Center - npc.Center).SafeNormalize(Vector2.Zero).Y) * verticalSign > 0.06f;
                 if (archiveSoul && companionSoulRebuilding && local == null)
@@ -1739,7 +1764,10 @@ public sealed partial class LocalMultiplayerAuditSystem
                 {
                     companionPuppetAim = direction;
                     companionPuppetChargeOrigin = npc.Center;
-                    Report($"Loopback celestial puppet jump and bolt {role}");
+                    if (companionPuppetRebuilding)
+                        Report($"Loopback celestial puppet rebuilt warning {role}");
+                    else
+                        Report($"Loopback celestial puppet jump and bolt {role}");
                 }
                 Report(moonbone ? $"Loopback moonbone warning {role} left step={companionStep}"
                     : archiveEcho && companionEchoRebuilding ? $"Loopback archive echo rebuilt warning {role} left"
@@ -1750,7 +1778,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (puppet)
             {
-                if (puppetWall)
+                if (puppetWall && !companionPuppetRebuilding)
                 {
                     companionPuppetWarningFrames++;
                     if (local == null && companionPuppetWarningFrames == 7)
@@ -1779,7 +1807,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     }
                     if (!companionPuppetCancelled || !wallPresent || companionPuppetWarningFrames < 45) return;
                     Report($"Loopback celestial puppet wall {role} target={owner.statLife} observer={peer.statLife}");
-                    companionStep++;
+                    companionPuppetWallVerified = true;
                     return;
                 }
                 if (puppetContact)
@@ -1811,7 +1839,14 @@ public sealed partial class LocalMultiplayerAuditSystem
                     FailWipe($"the celestial puppet did not charge in the warned direction: {npc.velocity}");
                     return;
                 }
-                Report($"Loopback celestial puppet charge {role} left after target switched right");
+                if (companionPuppetRebuilding && local == null && npc.localAI[1] != 0f)
+                {
+                    FailWipe("the rebuilt celestial puppet charge did not complete the third move");
+                    return;
+                }
+                Report(companionPuppetRebuilding
+                    ? $"Loopback celestial puppet rebuilt charge {role} left after target switched right"
+                    : $"Loopback celestial puppet charge {role} left after target switched right");
                 companionStep++;
                 return;
             }
