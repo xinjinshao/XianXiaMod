@@ -26,6 +26,13 @@ namespace Terraria.GameContent {public static class TextureAssets{public static 
 
 namespace Terraria{public partial class NPC{public Terraria.DataStructures.IEntitySource GetSource_FromAI()=>new Terraria.DataStructures.EntitySource_Parent(this);public bool active=true,netUpdate;public int life=100,target,whoAmI,type=9;public Microsoft.Xna.Framework.Vector2 Center,velocity;public Terraria.ModLoader.ModNPC ModNPC=new();}}
 namespace Terraria.ModLoader{public class ModNPC{}}
+namespace XianXia.Content.NPCs.Enemies
+{
+    public class HerbGardenVineSpirit : Terraria.ModLoader.ModNPC
+    {
+        public bool HasValidSummonTargetForShot { get; set; } = true;
+    }
+}
 namespace Terraria.DataStructures{public interface IEntitySource{}public class EntitySource_Parent(object entity):IEntitySource{public object Entity=entity;}public class NaturalSource:IEntitySource{}}
 
 namespace XianXia.Common.Players{public class XianXiaPlayer{public int tribulationTimer;public long TribulationSession=1;}}

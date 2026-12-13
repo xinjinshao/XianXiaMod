@@ -98,6 +98,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
         }
         if (IsTalismanBat(npc) || IsGardenVine(npc))
         {
+            if (npc.ModNPC is HerbGardenVineSpirit { HasValidSummonTargetForShot: false }) return true;
             npc.Center = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);
             npc.velocity = Vector2.Zero;
             return false;

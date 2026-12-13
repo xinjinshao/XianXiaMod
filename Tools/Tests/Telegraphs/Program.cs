@@ -250,6 +250,24 @@ foreach(int mode in new[]{0,1,2})foreach(int reason in new[]{0,1,2,3,4}){
  }
  using var packet=new MemoryStream();using(var writer=new BinaryWriter(packet,System.Text.Encoding.UTF8,true))enemyBolt.SendExtraAI(writer);Check(packet.Length==27,"enemy bolt source packet twenty-seven bytes");
 }
+foreach (int mode in new[] { 0, 1, 2 })
+{
+ Main.netMode = 0;
+ var vine = new XianXia.Content.NPCs.Enemies.HerbGardenVineSpirit();
+ var emitter = Main.npc[3];
+ emitter.ModNPC = vine;
+ var bolt = new EnemySpiritBoltProjectile();
+ bolt.SetDefaults();
+ bolt.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(emitter));
+ Main.netMode = mode;
+ Check(bolt.CanDamage() == true, "Vine bolt with a valid source remains dangerous.");
+ vine.HasValidSummonTargetForShot = false;
+ Check(bolt.CanDamage() == false && !bolt.CanHitPlayer(Main.player[0]),
+     "Loss of the Medicine King source blocks a live bolt before the vine despawns.");
+ bolt.AI();
+ Check(mode == 1 || bolt.Projectile.timeLeft == EnemySpiritBoltProjectile.CancellationFade,
+     "The authority retires a vine bolt after its summon source is lost.");
+}
 Main.netMode=0;var cleanEnemyBolt=new EnemySpiritBoltProjectile();cleanEnemyBolt.SetDefaults();Collision.Blocked=true;Check(!cleanEnemyBolt.CanHitPlayer(new Player()),"enemy bolt wall filter");Collision.Blocked=false;Check(cleanEnemyBolt.CanHitPlayer(new Player()),"enemy bolt valid player hit");
 CheckSpectatorHit(cleanEnemyBolt, "Enemy spirit bolt");
 

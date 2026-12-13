@@ -19,6 +19,7 @@ public partial class LocalMultiplayerAuditSystem
     private const int CompanionGardenVineNearStep = 110;
     private const int CompanionGardenVineFarStep = 112;
     private const int CompanionSummonedVineStep = 114;
+    private const int CompanionSummonedVineSourceLossStep = 116;
     private bool companionSpiritBoltSeen;
     private bool companionBatWarningCancelled;
     private bool companionBatWallVerified, companionBatRebuilding;
@@ -28,6 +29,7 @@ public partial class LocalMultiplayerAuditSystem
     private bool companionVineRangeVerified, companionVineRebuilding;
     private int companionVineWarningFrames;
     private int companionVineRecoveryFrames;
+    private int companionVineSourceLossFrames;
 
     private void CheckCompanionSpiritBolt(Player owner, Player peer, Player local)
     {
@@ -73,7 +75,7 @@ public partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
             Report($"Loopback {enemy} cleanup {role} step={companionStep}");
-            if (companionStep > (vine ? CompanionSummonedVineStep : CompanionTalismanBatWallStep))
+            if (companionStep > (vine ? CompanionSummonedVineSourceLossStep : CompanionTalismanBatWallStep))
             {
                 role = null;
                 return;
@@ -89,6 +91,7 @@ public partial class LocalMultiplayerAuditSystem
         }
 
         bool expectHit = companionStep == (vine ? CompanionGardenVineHitStep : CompanionTalismanBatHitStep);
+        bool expectSourceLoss = companionStep == CompanionSummonedVineSourceLossStep;
         bool expectWall = companionStep == CompanionTalismanBatWallStep;
         bool expectRangeCancel = companionStep is CompanionGardenVineNearStep or CompanionGardenVineFarStep;
         Vector2 outsideRange = origin - Vector2.UnitX * (companionStep == CompanionGardenVineNearStep ? 144f : 512f);
@@ -116,7 +119,7 @@ public partial class LocalMultiplayerAuditSystem
         bool rebuilding = companionBatRebuilding || companionVineRebuilding;
         Vector2 target = rebuilding
             ? (companionLockedAttackWarned ? left : right)
-            : (companionLockedAttackWarned && !expectHit && !expectWall && !expectRangeCancel ? right : left);
+            : (companionLockedAttackWarned && !expectHit && !expectWall && !expectRangeCancel && !expectSourceLoss ? right : left);
         if (expectRangeCancel && !companionVineRebuilding && companionVineWarningFrames >= 6) target = outsideRange;
         Vector2 direction = rebuilding ? Vector2.UnitX : -Vector2.UnitX;
         if (local != null)
@@ -248,9 +251,12 @@ public partial class LocalMultiplayerAuditSystem
             FailWipe($"Unexpected {enemy} audit damage: target={owner.statLife} observer={peer.statLife}");
             return;
         }
+        bool boltActive = false;
         foreach (Projectile bolt in Main.ActiveProjectiles)
         {
             if (!IsBolt(bolt)) continue;
+            boltActive = true;
+            if (expectSourceLoss && companionSpiritBoltSeen) continue;
             if ((expectWall || expectRangeCancel) && !rebuilding)
             {
                 FailWipe($"The {enemy} fired despite the interrupted warning");
@@ -267,8 +273,46 @@ public partial class LocalMultiplayerAuditSystem
                 return;
             }
             companionSpiritBoltSeen = true;
+            if (expectSourceLoss)
+            {
+                if (bolt.ModProjectile.CanDamage() != true)
+                {
+                    FailWipe($"The summoned vine bolt was already harmless before source removal on {role}");
+                    return;
+                }
+                Report($"Loopback summoned vine live bolt {role}");
+                continue;
+            }
             if (expectHit || Vector2.Dot(bolt.Center - origin, direction) < targetDistance + 20f) continue;
             Report($"Loopback {enemy} {(rebuilding ? "rebuilt dodge" : "dodge")} {role} target={owner.statLife} observer={peer.statLife}");
+            companionStep++;
+            return;
+        }
+        if (expectSourceLoss && companionSpiritBoltSeen)
+        {
+            companionVineSourceLossFrames++;
+            if (companionVineSourceLossFrames == 10 && local == null)
+            {
+                foreach (NPC npc in Main.ActiveNPCs)
+                {
+                    if (!LoopbackCompanionTarget.IsGardenVineParent(npc)) continue;
+                    npc.active = false;
+                    NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
+                }
+            }
+            if (companionVineSourceLossFrames < 45) return;
+            foreach (NPC npc in Main.ActiveNPCs)
+            {
+                if (!IsAuditNpc(npc) && !LoopbackCompanionTarget.IsGardenVineParent(npc)) continue;
+                FailWipe($"A summoned vine or its source remained active on {role}");
+                return;
+            }
+            if (boltActive)
+            {
+                FailWipe($"A summoned vine bolt remained active on {role}");
+                return;
+            }
+            Report($"Loopback summoned vine source loss {role} target={owner.statLife} observer={peer.statLife}");
             companionStep++;
             return;
         }

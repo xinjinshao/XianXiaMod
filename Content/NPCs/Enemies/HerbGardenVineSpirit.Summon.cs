@@ -41,6 +41,8 @@ public partial class HerbGardenVineSpirit
 
     private bool HasSynchronizedSummonTarget() => HasSummonSource() && NPC.target == Main.npc[parentSlot].target;
 
+    internal bool HasValidSummonTargetForShot => !vineSummon || HasSynchronizedSummonTarget();
+
     private bool SynchronizeSummonTarget()
     {
         if (!vineSummon) return true;

@@ -5,6 +5,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
 using XianXia.Common.Players;
+using XianXia.Content.NPCs.Enemies;
 
 namespace XianXia.Common.Projectiles;
 
@@ -66,6 +67,7 @@ internal sealed class HostileSourceBinding
         NPC parent = Main.npc[sourceSlot];
         if (parent == null || parent.type != sourceType || sourceNpcIdentity <= 0 || !BossTargeting.HasLivingTarget(parent)
             || GetNpcIdentity(parent) != sourceNpcIdentity) return false;
+        if (parent.ModNPC is HerbGardenVineSpirit { HasValidSummonTargetForShot: false }) return false;
         if (Main.netMode == NetmodeID.MultiplayerClient && suppressedByTide) return false;
         if (parent.TryGetGlobalNPC<SpiritTideEnemies>(out var tide) && !tide.CanAttack)
         {
