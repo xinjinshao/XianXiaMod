@@ -342,14 +342,19 @@ public partial class SummonAuditSystem
         int altar = ModContent.ItemType<DaoSeveringAltar>();
         int altarTile = ModContent.TileType<DaoSeveringAltarTile>();
         int contract = ModContent.ItemType<ArchivedImmortalSoulContract>();
-        for (int dx = -4; dx < 5; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
-        int furnace = ModContent.TileType<HeavenFireFurnaceTile>();
-        bool placed = WorldGen.PlaceObject(x - 4, y, furnace);
+        int fragments = ModContent.ItemType<HeavenDaoFragment>();
+        int furnace = ModContent.ItemType<HeavenFireFurnace>();
+        int furnaceTile = ModContent.TileType<HeavenFireFurnaceTile>();
+        for (int dx = -4; dx <= 6; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+        bool placed = WorldGen.PlaceObject(x + 5, y, TileID.MythrilAnvil, style: 1);
         actor.AdjTiles();
-        check(placed && actor.adjTile[furnace], "native archived soul crafter reaches the placed heaven fire furnace");
+        check(placed && !actor.adjTile[furnaceTile] && !actor.adjTile[altarTile],
+            "native archived soul crafter starts with an Orichalcum Anvil and neither mod station");
 
         var sources = new[]
         {
+            new SpiritContractLootSource("heaven_tablet_guardian", ModContent.NPCType<HeavenTabletGuardian>(),
+                ModContent.ItemType<HeavenTabletGuardianBag>(), new[] { (fragments, 12) }),
             new SpiritContractLootSource("moonbone_immortal", ModContent.NPCType<MoonboneImmortal>(),
                 ModContent.ItemType<MoonboneImmortalBag>(), new[] { (moonbone, 28), (dust, 12), (stones, 36) }),
             new SpiritContractLootSource(nameof(ArchivedImmortalSoul), ModContent.NPCType<ArchivedImmortalSoul>(),
@@ -357,6 +362,24 @@ public partial class SummonAuditSystem
         };
         AuditEarnedContractLoot(check, actor, x, y, sources, mode =>
         {
+            int supplySlot = Array.FindIndex(actor.inventory, 0, 57, item => item.IsAir);
+            check(supplySlot >= 0 && actor.inventory[supplySlot + 1].IsAir
+                && !actor.adjTile[furnaceTile] && !actor.adjTile[altarTile],
+                $"native archived soul crafter starts without either mod station in mode {mode}");
+            actor.inventory[supplySlot] = new Item(ItemID.Hellforge);
+            actor.inventory[supplySlot + 1] = new Item(ItemID.AdamantiteOre, 30);
+            Vector2 previousCenter = actor.Center;
+            actor.Center = new Vector2((x + 5) * 16, y * 16);
+            actor.AdjTiles();
+            CraftProgressionAuditItem(check, actor, ItemID.AdamantiteForge);
+            int furnaceSlot = CraftProgressionAuditItem(check, actor, furnace);
+            actor.Center = previousCenter;
+            check(CountSpiritCraftingMaterial(actor, ItemID.AdamantiteForge) == 0,
+                $"native archive route converts the crafted Adamantite Forge into a Heaven Fire Furnace in mode {mode}");
+            UseCraftedArenaPlaceable(actor, furnaceSlot, x - 4, y);
+            actor.AdjTiles();
+            check(actor.inventory[furnaceSlot].IsAir && actor.adjTile[furnaceTile],
+                $"native archive route places its crafted Heaven Fire Furnace in mode {mode}");
             int stationSlot = CraftProgressionAuditItem(check, actor, altar);
             UseCraftedArenaPlaceable(actor, stationSlot, x, y);
             actor.AdjTiles();
@@ -365,11 +388,15 @@ public partial class SummonAuditSystem
             int contractSlot = CraftProgressionAuditItem(check, actor, contract);
             check(actor.inventory[contractSlot].ModItem.CanUseItem(actor),
                 $"native drops from Moonbone Immortal and Archived Immortal Soul yield a usable contract in mode {mode}");
-            var data = TileObjectData.GetTileData(altarTile, 0);
-            for (int dx = 0; dx < data.Width; dx++)
-            for (int dy = 0; dy < data.Height; dy++)
-                Main.tile[x + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
-        });
+            foreach (var (stationType, anchorX) in new[] { (altarTile, x), (furnaceTile, x - 4) })
+            {
+                var data = TileObjectData.GetTileData(stationType, 0);
+                for (int dx = 0; dx < data.Width; dx++)
+                for (int dy = 0; dy < data.Height; dy++)
+                    Main.tile[anchorX + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
+            }
+            actor.AdjTiles();
+        }, freshProgress: true);
     }
 
     private sealed record SpiritContractLootSource(string Id, int NpcType, int BagType, (int Type, int Cost)[] Materials,
