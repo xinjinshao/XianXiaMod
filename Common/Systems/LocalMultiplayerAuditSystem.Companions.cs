@@ -106,6 +106,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int companionPeerIdentity;
     private const int CompanionDesignatedTargetMarker = 6080;
     private const int CompanionDesignatedTargetStep = 38;
+    private const int CompanionReloadedUseStep = 40;
     private const int CompanionWallOffset = 12;
     private const int CompanionWallRadius = 47;
     private const int CompanionWallWidth = 4;
@@ -124,7 +125,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             else companionHitObserved = true;
             return;
         }
-        if (target.ai[3] != LoopbackCompanionTarget.Marker + companionStep) return;
+        if (companionStep >= companionItems.Length * 4 || target.ai[3] != LoopbackCompanionTarget.Marker + companionStep) return;
         Item item = companionItems[companionStep / 4];
         bool contact = item.ModItem is SmallArtifactPendant or FurnaceAshSpiritContract or CelestialPuppetToken;
         if (contact ? projectile.type != item.shoot : projectile.ModProjectile is not ContractSpiritBolt) return;
@@ -201,6 +202,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
         Player local = server ? null : Main.LocalPlayer;
+        if (companionStep >= CompanionReloadedUseStep)
+        {
+            CheckReloadedCompanionUse(owner, peer, local);
+            return;
+        }
         if (companionStep >= CompanionDesignatedTargetStep)
         {
             CheckCompanionDesignatedTargets(owner, peer, local);
@@ -781,7 +787,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         int expectedDamage = stage == 3 ? archived.damage : archived.damage * 118 / 100;
         int expectedCapacity = stage == 3 ? 2 : 3;
         if (count != expectedCount || slots != expectedSlots || typeMask != expectedTypeMask
-            || owner.armor[CompanionAccessorySlot].type != expectedAccessory
+            || stage != 5 && owner.armor[CompanionAccessorySlot].type != expectedAccessory
             || localOwner && (owner.maxMinions != expectedCapacity || owner.slotsMinions != slots
                 || archivedSpirit != null && archivedSpirit.damage != expectedDamage || stage == 2 && !companionSlotDenialVerified
                 || (stage is 0 or 1 or 4) && !companionManaChecked))
@@ -952,8 +958,10 @@ public sealed partial class LocalMultiplayerAuditSystem
                 PinCompanionPlayer(local, position);
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
+            if (local == owner) local.ClearBuff(companionItems[0].buffType);
             Report($"Loopback spirit marks cleanup {role}");
-            role = null;
+            companionActionTaken = companionManaChecked = false;
+            companionStep++;
             return;
         }
         if (local == null && !companionTargetSpawned)
@@ -1014,6 +1022,96 @@ public sealed partial class LocalMultiplayerAuditSystem
             || (local == null ? first.life >= first.lifeMax || second.life >= second.lifeMax : !companionHitObserved)) return;
         Report($"Loopback spirit marks {role} first={first.whoAmI} second={second.whoAmI}");
         companionStep++;
+    }
+
+    private void CheckReloadedCompanionUse(Player owner, Player peer, Player local)
+    {
+        int offset = companionStep - CompanionReloadedUseStep;
+        int kind = 1 + offset / 2;
+        bool summon = offset % 2 == 0;
+        Item expected = companionItems[kind];
+        Item pendant = companionItems[0];
+        int savedSlot = CompanionSavedItemSlot + kind;
+        int slots = kind == 5 ? 2 : 1;
+        if (!owner.active || owner.dead || !peer.active || peer.dead) return;
+
+        int ownCount = 0, peerCount = 0;
+        foreach (Projectile shot in Main.ActiveProjectiles)
+        {
+            if (shot.ModProjectile is not SmallArtifactSpirit spirit) continue;
+            if (shot.owner == peer.whoAmI)
+            {
+                if (shot.type != pendant.shoot || shot.identity != companionPeerIdentity || !spirit.CanAct) return;
+                peerCount++;
+            }
+            else if (shot.owner == owner.whoAmI)
+            {
+                if (shot.type != expected.shoot || shot.minionSlots != slots || !spirit.CanAct) return;
+                ownCount++;
+            }
+        }
+
+        bool localOwner = local == owner;
+        if (localOwner && !companionActionTaken)
+        {
+            if (summon)
+            {
+                Item carried = local.inventory[savedSlot];
+                if (carried.type != expected.type || carried.stack != 1)
+                {
+                    FailWipe("a reloaded spirit item is missing or changed");
+                    return;
+                }
+                if (kind == 5 && !companionAccessoryEquipped)
+                {
+                    if (!local.armor[CompanionAccessorySlot].IsAir)
+                    {
+                        FailWipe("the reloaded archived spirit needs a free accessory slot");
+                        return;
+                    }
+                    local.armor[CompanionAccessorySlot] = new Item(ItemID.PygmyNecklace);
+                    companionAccessoryEquipped = true;
+                    return;
+                }
+                if (local.itemAnimation != 0 || !carried.ModItem.CanUseItem(local)) return;
+                companionCraftedItem = carried;
+                local.inventory[savedSlot] = new Item();
+                local.inventory[CompanionHotbarSlot] = carried;
+                QueueCompanionInput(local, carried, 0);
+            }
+            else
+                local.ClearBuff(expected.buffType);
+
+            companionActionTaken = true;
+            return;
+        }
+        if (ownCount != (summon ? 1 : 0) || peerCount != 1
+            || localOwner && (local.HasBuff(expected.buffType) != summon
+                || local.slotsMinions != (summon ? slots : 0) || summon && !companionManaChecked))
+        {
+            companionStableFrames = 0;
+            return;
+        }
+        if (++companionStableFrames < 60) return;
+
+        if (localOwner && !summon)
+        {
+            if (!ReferenceEquals(local.inventory[CompanionHotbarSlot], companionCraftedItem))
+            {
+                FailWipe("the reloaded spirit changed during use");
+                return;
+            }
+            local.inventory[savedSlot] = companionCraftedItem;
+            local.inventory[CompanionHotbarSlot] = companionPreviousItem;
+            local.selectedItem = companionPreviousSelection;
+            local.statMana = companionPreviousMana;
+            if (kind == 5) local.armor[CompanionAccessorySlot].TurnToAir();
+        }
+        Report($"Loopback reloaded spirit {role} kind={kind} owner={ownCount} peer={peerCount} slots={(summon ? slots : 0)}");
+        companionStableFrames = 0;
+        companionActionTaken = companionManaChecked = false;
+        companionStep++;
+        if (kind == 5 && !summon) role = null;
     }
 
     private bool CheckArchivedSoulCapacity(Player player, Item item)

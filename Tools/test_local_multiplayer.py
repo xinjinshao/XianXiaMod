@@ -1464,6 +1464,15 @@ def run(engine, dotnet, package, readers, world):
             for name in roles:
                 log_name = "Reader0-reconnect" if name == "Reader0" else name
                 wait_for(log_name, f"Loopback spirit marks cleanup {name}")
+            for kind in range(1, 6):
+                for summoned in (True, False):
+                    step = 40 + (kind - 1) * 2 + int(not summoned)
+                    for name in roles:
+                        (root / name / f"companion-{step}.enabled").touch()
+                    slots = (2 if kind == 5 else 1) if summoned else 0
+                    for name in roles:
+                        log_name = "Reader0-reconnect" if name == "Reader0" else name
+                        wait_for(log_name, f"Loopback reloaded spirit {name} kind={kind} owner={int(summoned)} peer=1 slots={slots}")
             print("Verified live spirit combat, distinct marked targets, and owner lifecycle", flush=True)
             return
         if pills:
