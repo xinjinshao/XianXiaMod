@@ -37,12 +37,16 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (server)
             {
                 var courts = ModContent.GetInstance<FallenHeavenCourtSystem>().Connectors;
-                if (courts.Count == 0)
+                string selection = Path.Combine(Main.SavePath, "heaven-population.enabled");
+                string requested = File.ReadAllText(selection).Trim();
+                int courtNumber = 1;
+                if (requested.Length != 0 && !int.TryParse(requested, out courtNumber)
+                    || courtNumber < 1 || courtNumber > courts.Count)
                 {
-                    FailWipe("Natural population fixture needs a connected generated heaven court");
+                    FailWipe($"Requested connected heaven court is missing: requested={requested}, available={courts.Count}");
                     return;
                 }
-                Rectangle area = courts.Keys.OrderBy(court => court.X).ThenBy(court => court.Y).First();
+                Rectangle area = courts.Keys.OrderBy(court => court.X).ThenBy(court => court.Y).ElementAt(courtNumber - 1);
                 courtPopulationFloor = new Point(area.Center.X + 4, area.Bottom - FallenHeavenCourtSystem.FloorDepth);
                 Point point = courtPopulationFloor.Value;
                 File.WriteAllText(location + ".tmp", $"{point.X},{point.Y}");
@@ -59,7 +63,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     if (courtPopulationStarted && !courtPopulationDone && info.Player.InModBiome<FallenHeavenPalaceBiome>())
                         courtCandidates++;
                 };
-                Report($"Loopback heaven population site x={point.X} y={point.Y}");
+                Report($"Loopback heaven population site court={courtNumber} x={point.X} y={point.Y}");
             }
             else
             {

@@ -1020,7 +1020,8 @@ def run(engine, dotnet, package, readers, world):
             if os.environ.get("XIANXIA_TEST_TABLET_GUARD_SPAWN") == "1":
                 (save / "tablet-guard-spawn.enabled").touch()
             if os.environ.get("XIANXIA_TEST_HEAVEN_POPULATION") == "1":
-                (save / "heaven-population.enabled").touch()
+                selected_court = os.environ.get("XIANXIA_TEST_HEAVEN_COURT", "1")
+                (save / "heaven-population.enabled").write_text(selected_court, encoding="ascii")
                 if os.environ.get("XIANXIA_TEST_HEAVEN_HARVEST") == "1":
                     (save / "heaven-population-harvest.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_LAMP_VISUAL") == "1":
@@ -1478,6 +1479,8 @@ def run(engine, dotnet, package, readers, world):
             roles = ("server", "Reader0", "Reader1")
             for role in roles:
                 (root / role / "companion-214.enabled").touch()
+            court_number = int(os.environ.get("XIANXIA_TEST_HEAVEN_COURT", "1"))
+            wait_for("server", f"Loopback heaven population site court={court_number} ")
             for role in roles[1:]:
                 wait_for(role, f"Loopback heaven population ready {role}")
             (root / "server" / "heaven-population-start.enabled").touch()
