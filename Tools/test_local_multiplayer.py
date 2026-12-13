@@ -1379,6 +1379,9 @@ def run(engine, dotnet, package, readers, world):
                 if step == 0:
                     for name in roles[1:]:
                         wait_for(name, f"Loopback crafted companion pendant {name} stones=8 stars=3")
+                if step == 4:
+                    for name in roles[1:]:
+                        wait_for(name, f"Loopback crafted furnace contract {name} stones=18 slag=16 embers=2")
                 if step in gates:
                     for name in roles:
                         wait_for(name, f"Loopback companion world denied {name} step={step} gate={gates[step]}")

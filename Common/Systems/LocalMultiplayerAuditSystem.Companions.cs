@@ -93,7 +93,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int companionManaBefore, companionManaCost, companionPreviousSelection;
     private int companionPreviousMana;
     private Item companionPreviousItem;
-    private Item companionCraftedPendant;
+    private Item companionCraftedItem;
     private int companionWorldProgress, companionWorldDeniedFrames;
     private bool companionExpectWorldDenial, companionWorldDenialVerified, companionWorldDenialReported;
     private bool companionExpectSlotDenial, companionSlotDenialVerified, companionMixedAccessory;
@@ -236,10 +236,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool furnace = item.ModItem is FurnaceAshSpiritContract;
         NPC target = combat ? PrepareCompanionTarget(local) : null;
         if (combat && (target == null || !companionWallConfirmed && !CompanionPlayersInArena(owner, peer))) return;
-        if (companionStep == 0 && local != null)
+        if (companionStep is 0 or 4 && local != null)
         {
-            if (companionCraftedPendant == null && !CraftCompanionPendant(local, item.type)) return;
-            item = companionCraftedPendant;
+            if (companionCraftedItem == null && !CraftEarlyCompanionItem(local, item.type, furnace)) return;
+            item = companionCraftedItem;
         }
         bool movingTarget = companionStep == LoopbackCompanionTarget.MovingStep;
         if (movingTarget && target != null && System.Math.Abs(target.Center.Y - target.ai[2]) >= 80f)
@@ -247,13 +247,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (furnace && target != null && target.HasBuff(BuffID.OnFire3)) companionBurnObserved = true;
         if (server && stage == 1 && companionTargetSpawned)
         {
-            if (companionStep == 1)
+            if (companionStep is 1 or 5)
             {
                 int forgeX = Main.spawnTileX - 2;
-                for (int x = forgeX; x < forgeX + 2; x++)
+                int width = companionStep == 5 ? 6 : 2;
+                for (int x = forgeX; x < forgeX + width; x++)
                 for (int y = CompanionWallY; y <= CompanionWallY + 3; y++)
                     Main.tile[x, y].ClearEverything();
-                NetMessage.SendTileSquare(-1, forgeX, CompanionWallY, 2, 4);
+                NetMessage.SendTileSquare(-1, forgeX, CompanionWallY, width, 4);
             }
             foreach (NPC fixture in Main.ActiveNPCs)
             {
@@ -338,6 +339,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report($"Loopback companion combat {role} step={companionStep} life={target.life} burn={companionBurnObserved} patrol={companionPatrolObserved}");
         }
         Report($"Loopback companions {role} step={companionStep} owner={ownerCount} peer={peerCount}");
+        companionCraftedItem = null;
         companionStep++;
         companionStableFrames = 0;
         companionActionTaken = false;
@@ -426,31 +428,49 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
     }
 
-    private bool CraftCompanionPendant(Player player, int type)
+    private bool CraftEarlyCompanionItem(Player player, int type, bool furnace)
     {
         player.AdjTiles();
-        if (!player.adjTile[ModContent.TileType<ArtifactForgeTile>()]) return false;
-        const int stoneSlot = 8, starSlot = 9;
+        if (!player.adjTile[ModContent.TileType<ArtifactForgeTile>()] || furnace && !player.adjTile[TileID.WorkBenches])
+            return false;
+        const int stoneSlot = 8, materialSlot = 9, firstEmber = 10, secondEmber = 11;
         RememberCompanionInput(player);
-        var previous = (player.inventory[stoneSlot], player.inventory[starSlot]);
+        var previous = (player.inventory[stoneSlot], player.inventory[materialSlot], player.inventory[firstEmber], player.inventory[secondEmber]);
         player.inventory[CompanionHotbarSlot] = new Item();
-        player.inventory[stoneSlot] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), 8);
-        player.inventory[starSlot] = new Item(ItemID.FallenStar, 3);
+        player.inventory[stoneSlot] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), furnace ? 18 : 8);
+        player.inventory[materialSlot] = furnace
+            ? new Item(ModContent.ItemType<FurnaceSlagIron>(), 16)
+            : new Item(ItemID.FallenStar, 3);
         try
         {
-            if (!CraftStarterItem(player, type, CompanionHotbarSlot)) return false;
-            if (!player.inventory[stoneSlot].IsAir || !player.inventory[starSlot].IsAir)
+            if (furnace)
             {
-                FailWipe("the pendant recipe did not consume the supplied spirit stones and fallen stars");
+                int ember = ModContent.ItemType<OldFurnaceEmber>();
+                player.inventory[firstEmber] = new Item();
+                player.inventory[secondEmber] = new Item();
+                if (!CraftStarterItem(player, ember, firstEmber) || !CraftStarterItem(player, ember, secondEmber)) return false;
+                if (player.inventory[stoneSlot].stack != 12 || player.inventory[materialSlot].stack != 8)
+                {
+                    FailWipe("crafting both embers did not consume six spirit stones and eight slag");
+                    return false;
+                }
+            }
+            if (!CraftStarterItem(player, type, CompanionHotbarSlot)) return false;
+            if (!player.inventory[stoneSlot].IsAir || !player.inventory[materialSlot].IsAir
+                || furnace && (!player.inventory[firstEmber].IsAir || !player.inventory[secondEmber].IsAir))
+            {
+                FailWipe("the companion recipe did not consume the supplied materials");
                 return false;
             }
-            companionCraftedPendant = player.inventory[CompanionHotbarSlot];
-            Report($"Loopback crafted companion pendant {role} stones=8 stars=3");
+            companionCraftedItem = player.inventory[CompanionHotbarSlot];
+            Report(furnace
+                ? $"Loopback crafted furnace contract {role} stones=18 slag=16 embers=2"
+                : $"Loopback crafted companion pendant {role} stones=8 stars=3");
             return true;
         }
         finally
         {
-            (player.inventory[stoneSlot], player.inventory[starSlot]) = previous;
+            (player.inventory[stoneSlot], player.inventory[materialSlot], player.inventory[firstEmber], player.inventory[secondEmber]) = previous;
         }
     }
 
@@ -517,24 +537,26 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (local == null && !companionTargetSpawned)
         {
-            if (companionStep == 0)
+            if (companionStep is 0 or 4)
             {
                 int forgeX = Main.spawnTileX - 2;
-                for (int x = forgeX; x < forgeX + 2; x++)
+                int width = companionStep == 4 ? 6 : 2;
+                for (int x = forgeX; x < forgeX + width; x++)
                 for (int y = CompanionWallY; y <= CompanionWallY + 3; y++)
                 {
                     if (!Main.tile[x, y].HasTile) continue;
                     FailWipe("the companion crafting fixture needs empty space for the forge");
                     return null;
                 }
-                for (int x = forgeX; x < forgeX + 2; x++)
+                for (int x = forgeX; x < forgeX + width; x++)
                     Main.tile[x, CompanionWallY + 3].ResetToType(TileID.Stone);
-                if (!WorldGen.PlaceObject(forgeX, CompanionWallY + 2, ModContent.TileType<ArtifactForgeTile>()))
+                if (!WorldGen.PlaceObject(forgeX, CompanionWallY + 2, ModContent.TileType<ArtifactForgeTile>())
+                    || companionStep == 4 && !WorldGen.PlaceObject(forgeX + 4, CompanionWallY + 2, TileID.WorkBenches))
                 {
                     FailWipe("the companion crafting fixture could not place the forge");
                     return null;
                 }
-                NetMessage.SendTileSquare(-1, forgeX, CompanionWallY, 2, 4);
+                NetMessage.SendTileSquare(-1, forgeX, CompanionWallY, width, 4);
             }
             for (int x = CompanionWallX; x < CompanionWallX + CompanionWallWidth; x++)
             for (int offset = -CompanionWallRadius; offset <= CompanionWallRadius; offset++)
