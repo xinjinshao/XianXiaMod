@@ -306,7 +306,7 @@ public partial class SummonAuditSystem
                             if (bolt != null)
                             {
                                 check(bolt.ModProjectile.CanDamage() == false, "native tide pause blocks bolt before AI");
-                                AuditPausedBoltCollision(check, bolt, Main.player[0], "before AI");
+                                AuditHarmlessProjectileCollision(check, bolt, Main.player[0], "tide bat bolt before AI");
                                 bolt.netUpdate = false;
                                 bolt.ModProjectile.AI();
                                 check(bolt.netUpdate && bolt.timeLeft == 6 && bolt.velocity == Microsoft.Xna.Framework.Vector2.Zero,
@@ -323,7 +323,7 @@ public partial class SummonAuditSystem
                         check(timer[0] == 1f, $"native tide {attacker.ModNPC.Name} restarts charge after pause");
                         if (bolt != null)
                         {
-                            AuditPausedBoltCollision(check, bolt, Main.player[0], "after resume");
+                            AuditHarmlessProjectileCollision(check, bolt, Main.player[0], "tide bat bolt after resume");
                             for (int frame = 1; frame <= 6; frame++)
                             {
                                 bolt.Update(bolt.whoAmI);
@@ -684,7 +684,7 @@ public partial class SummonAuditSystem
         finally { (Main.projectile, Main.rand, Main.bloodMoon, target.position) = saved; }
     }
 
-    private static void AuditPausedBoltCollision(Action<bool, string> check, Projectile bolt, Player victim, string phase)
+    private static void AuditHarmlessProjectileCollision(Action<bool, string> check, Projectile bolt, Player victim, string phase)
     {
         var context = (Main.netMode, Main.myPlayer, bolt.owner, victim.Center, Main.combatText);
         try
@@ -695,9 +695,9 @@ public partial class SummonAuditSystem
             victim.Center = bolt.Center;
             int life = victim.statLife;
             check(!victim.immune && victim.hurtCooldowns.All(t => t <= 0) && bolt.Hitbox.Intersects(victim.Hitbox),
-                $"native tide bat bolt overlaps vulnerable player {phase}");
+                $"native {phase} overlaps a vulnerable player");
             bolt.Damage();
-            check(victim.statLife == life && bolt.active, $"native tide bat bolt deals no damage {phase}");
+            check(victim.statLife == life && bolt.active, $"native {phase} deals no damage");
         }
         finally { (Main.netMode, Main.myPlayer, bolt.owner, victim.Center, Main.combatText) = context; }
     }

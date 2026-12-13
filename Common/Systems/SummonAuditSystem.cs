@@ -1036,6 +1036,7 @@ public partial class SummonAuditSystem : ModSystem
                     _ => 0
                 };
                 Projectile shot = null;
+                Projectile releasedStrike = null;
                 if (shotType != 0)
                 {
                     int shotSlot = Projectile.NewProjectile(deathChild.GetSource_FromAI(), deathChild.Center,
@@ -1047,8 +1048,38 @@ public partial class SummonAuditSystem : ModSystem
                     shot.ModProjectile.AI();
                     Check(shot.timeLeft == initialLifetime && (lightningMarker || shot.ModProjectile.CanDamage() == true),
                         "registered companion attack retains its lifetime and damage with a valid source");
+                    if (lightningMarker)
+                    {
+                        Vector2 clearSky = new(x, (Main.spawnTileY - 70) * 16f);
+                        int markerSlot = Projectile.NewProjectile(deathChild.GetSource_FromAI(), clearSky,
+                            Vector2.Zero, shotType, 10, 0f);
+                        Check(markerSlot < Main.maxProjectiles, "registered second cloudling warning created");
+                        Projectile armedMarker = Main.projectile[markerSlot];
+                        ownedProjectiles.Add(armedMarker);
+                        int strikeType = ModContent.ProjectileType<TribulationLightningProjectile>();
+                        var existing = Main.projectile.Where(p => p.active && p.type == strikeType).ToHashSet();
+                        armedMarker.timeLeft = 0;
+                        armedMarker.Kill();
+                        Projectile[] released = Main.projectile.Where(p => p.active && p.type == strikeType && !existing.Contains(p)).ToArray();
+                        ownedProjectiles.AddRange(released);
+                        Check(released.Length == 1 && released[0].ModProjectile.CanDamage() == true,
+                            "native warning expiry releases one dangerous cloudling strike while the boss is present");
+                        releasedStrike = released[0];
+                        AuditHostileProjectileHealthLoss(Check, releasedStrike, Main.player[0], releasedStrike.Center, 10,
+                            "summoned cloudling lightning");
+                    }
                 }
                 deathParent.active = false;
+                if (releasedStrike != null)
+                {
+                    Check(deathChild.active && releasedStrike.ModProjectile.CanDamage() == false
+                        && !releasedStrike.ModProjectile.CanHitPlayer(Main.player[0]),
+                        "already-released cloudling lightning loses damage before the cloudling despawns");
+                    AuditHarmlessProjectileCollision(Check, releasedStrike, Main.player[0], "released cloudling strike after source loss");
+                    releasedStrike.ModProjectile.AI();
+                    Check(releasedStrike.timeLeft == TribulationLightningProjectile.CancellationFade && releasedStrike.velocity == Vector2.Zero,
+                        "released cloudling lightning stops moving and enters its source-loss fade");
+                }
                 if (shot != null)
                 {
                     Check(deathChild.active && shot.ModProjectile.CanDamage() == false,
