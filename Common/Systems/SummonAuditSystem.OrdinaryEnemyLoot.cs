@@ -23,6 +23,10 @@ public partial class SummonAuditSystem
         {
             (Npc: ModContent.NPCType<WanderingSpiritSlime>(), Primary: ModContent.ItemType<SpiritGel>(), Min: 1, Max: 3,
                 Secondary: ModContent.ItemType<LowGradeSpiritStone>(), SecondaryMax: 1),
+            (Npc: ModContent.NPCType<ShatteredJadeWorm>(), Primary: ModContent.ItemType<LowGradeSpiritStone>(), Min: 0, Max: 2,
+                Secondary: ModContent.ItemType<SpiritGel>(), SecondaryMax: 1),
+            (Npc: ModContent.NPCType<TalismanBat>(), Primary: ModContent.ItemType<SpiritGel>(), Min: 0, Max: 2,
+                Secondary: ItemID.None, SecondaryMax: 0),
             (Npc: ModContent.NPCType<FurnaceAshGolem>(), Primary: ModContent.ItemType<FurnaceSlagIron>(), Min: 0, Max: 2,
                 Secondary: ModContent.ItemType<FurnaceCharcoal>(), SecondaryMax: 2),
         };
@@ -71,7 +75,7 @@ public partial class SummonAuditSystem
                         Array.Clear(Main.timeItemSlotCannotBeReusedFor);
                     }
                     check((entry.Min > 0 ? primaryDrops == trials : primaryDrops > 0 && primaryDrops < trials)
-                        && secondaryDrops > 0 && secondaryDrops < trials,
+                        && (entry.SecondaryMax == 0 ? secondaryDrops == 0 : secondaryDrops > 0 && secondaryDrops < trials),
                         $"native ordinary enemy {entry.Npc} preserves guaranteed and chance-based drops in difficulty {difficulty}; samples={trials}, primary={primaryDrops}, secondary={secondaryDrops}");
                 }
             }
