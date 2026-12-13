@@ -439,6 +439,11 @@ class RewardTests(unittest.TestCase):
             logs = {name: f"Loopback recovery ready {name} owner={owner}\n"
                           f"Loopback recovery complete {name} owner={owner} rewards={amounts} rep=18"
                     for name in ("server", "Reader0", "Reader1")}
+            previews = {role: f"Loopback recovery preview {role} shown={visible}"
+                        for role, visible in (("Reader0", False), ("Reader1", not drained))}
+            if loaded:
+                for role, preview in previews.items():
+                    logs[role] += "\n" + preview
             verify_recovery(logs, loaded, partial, drained)
             for old, new in ((f"owner={owner}", f"owner={1-owner}"), ("rep=18", "rep=26"),
                              (f"rewards={amounts}", "rewards=10,2"), (f"rewards={amounts}", "rewards=14,3"),
@@ -447,6 +452,16 @@ class RewardTests(unittest.TestCase):
                     verify_recovery({**logs, "Reader1": logs["Reader1"].replace(old, new)}, loaded, partial, drained)
             with self.assertRaises(RuntimeError):
                 verify_recovery({**logs, "server": logs["server"] * 2}, loaded, partial, drained)
+            for role in ("Reader0", "Reader1", "server"):
+                visible = role == "Reader1" and not drained
+                preview = f"Loopback recovery preview {role} shown={visible}"
+                invalid = [logs[role] + "\n" + preview]
+                if loaded and role != "server":
+                    invalid.extend((logs[role].replace(preview, ""),
+                                    logs[role].replace(preview, f"Loopback recovery preview {role} shown={not visible}")))
+                for report in invalid:
+                    with self.subTest(loaded=loaded, drained=drained, role=role, report=report), self.assertRaises(RuntimeError):
+                        verify_recovery({**logs, role: report}, loaded, partial, drained)
 
     def test_commission_race(self):
         contracts = [("HerbSectApprentice", 8, "10,3"), ("WanderingArtificer", 8, "10,3"),
@@ -727,20 +742,25 @@ class RewardTests(unittest.TestCase):
 
     def test_repeat_kills_and_spectator_exclusion(self):
         bosses = [f"Boss{i}" for i in range(12)]
+        reputations = (5, 15, 25, 37, 55, 73, 97, 121, 157, 193, 253, 333)
         for role in ("server", "Reader0", "Reader1"):
             rows = []
-            reputation = 0
-            for i, gain in enumerate((5, 10, 10, 12, 18, 18, 24, 24, 36, 36, 60, 80)):
-                reputation += gain
+            for i, reputation in enumerate(reputations):
                 for attempt, bags in (("both", 1), ("solo0", 2 if role == "Reader0" else 1), ("solo1", 2)):
                     held = 0 if role == "server" else 2 * i + bags
                     rows.append(f"Loopback defeated {role} Boss{i} {attempt} count={i + 1} bags={held} reputation={reputation}")
             log = "\n".join(rows)
-            verify_boss_history(log, role, bosses)
+            verify_boss_history(log, role, bosses, reputations)
+            if role != "server":
+                spectated = 2 if role == "Reader0" else 1
+                extra_bag = 3 if role == "Reader0" else 2
+                invalid = rows[spectated].replace(f"bags={extra_bag - 1}", f"bags={extra_bag}")
+                with self.assertRaises(RuntimeError):
+                    verify_boss_history(log.replace(rows[spectated], invalid), role, bosses, reputations)
             for bad in (log + "\n" + rows[0], log.replace(rows[2], ""), log.replace("solo0", "solo1", 1),
                         log.replace("reputation=333", "reputation=413"), log.replace("bags=", "bags=9", 2)):
                 with self.assertRaises(RuntimeError):
-                    verify_boss_history(bad, role, bosses)
+                    verify_boss_history(bad, role, bosses, reputations)
 
     def test_catalog_requires_each_bag_and_exclusive_reward(self):
         for edge in (0, 1):
