@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -105,7 +106,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             var mask = companionStep == CompanionGardenMaskStep
                 ? ModContent.GetInstance<GardenWardenMask>().Texture : ModContent.GetInstance<InspectorMask>().Texture;
-            if (!CheckRareMaskTexture(appearance.head, mask + "_Head"))
+            Main.instance.LoadArmorHead(appearance.head);
+            if (!CheckVanityFrameSheet(TextureAssets.ArmorHead[appearance.head].Value, mask + "_Head", 40, 56, 20))
             {
                 FailWipe($"The equipped mask did not load its complete custom frame sheet on {role}: {mask}");
                 return;
@@ -115,11 +117,9 @@ public sealed partial class LocalMultiplayerAuditSystem
         companionStep++;
     }
 
-    private static bool CheckRareMaskTexture(int slot, string path)
+    private static bool CheckVanityFrameSheet(Texture2D texture, string path, int width, int height, int frames,
+        bool animated = false)
     {
-        Main.instance.LoadArmorHead(slot);
-        Texture2D texture = TextureAssets.ArmorHead[slot].Value;
-        const int width = 40, height = 56, frames = 20;
         if (!ReferenceEquals(texture, ModContent.Request<Texture2D>(path).Value)
             || texture.Width != width || texture.Height != height * frames) return false;
         var pixels = new Color[width * height * frames];
@@ -131,6 +131,10 @@ public sealed partial class LocalMultiplayerAuditSystem
             for (int i = start; i < start + width * height; i++)
                 if (pixels[i].A > 0) opaque++;
             if (opaque == 0 || opaque == width * height) return false;
+            if (animated)
+                for (int previous = 0; previous < frame; previous++)
+                    if (pixels.AsSpan(start, width * height).SequenceEqual(pixels.AsSpan(previous * width * height, width * height)))
+                        return false;
         }
         return true;
     }

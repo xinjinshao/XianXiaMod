@@ -1,6 +1,7 @@
 using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Content.Items.HandGenerated;
@@ -189,6 +190,17 @@ public sealed partial class LocalMultiplayerAuditSystem
                 : nameof(MoonboneImmortalWingAccessory), EquipType.Wings);
             if (launch.Y - owner.Center.Y >= (jiao ? 600f : 1100f) && remoteY < 0f && owner.wings == expectedSlot)
             {
+                if (local != null)
+                {
+                    var wing = jiao ? ModContent.GetInstance<ThunderMarshJiaoWing>().Texture
+                        : ModContent.GetInstance<MoonboneImmortalWingAccessory>().Texture;
+                    Main.instance.LoadWings(expectedSlot);
+                    if (!CheckVanityFrameSheet(TextureAssets.Wings[expectedSlot].Value, wing + "_Wings", 72, 64, 4, animated: true))
+                    {
+                        FailWipe($"The observer did not load distinct flight frames for {wing}");
+                        return;
+                    }
+                }
                 Report($"Loopback rare wing synchronized {role} step={companionStep} slot={expectedSlot}");
                 companionStep++;
             }

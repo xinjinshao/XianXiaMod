@@ -15,12 +15,11 @@ public abstract class FlightReward : ModItem
     protected abstract int FlightTime { get; }
     protected abstract float FlightSpeed { get; }
     protected abstract float FlightAcceleration { get; }
-    protected abstract int VisualWing { get; }
     protected abstract int Price { get; }
     protected abstract int Rarity { get; }
 
     public override void Load() => wingSlot = EquipLoader.AddEquipTexture(
-        Mod, $"Terraria/Images/Wings_{VisualWing}", EquipType.Wings, this);
+        Mod, Texture + "_Wings", EquipType.Wings, this);
 
     public override void SetStaticDefaults()
     {
@@ -55,7 +54,6 @@ public class ThunderMarshJiaoWing : FlightReward
     protected override int FlightTime => 120;
     protected override float FlightSpeed => 6f;
     protected override float FlightAcceleration => 1.5f;
-    protected override int VisualWing => ArmorIDs.Wing.FrozenWings;
     protected override int Price => 3;
     protected override int Rarity => ItemRarityID.LightRed;
 
@@ -80,7 +78,6 @@ public class MoonboneImmortalWingAccessory : FlightReward
     protected override int FlightTime => 180;
     protected override float FlightSpeed => 9f;
     protected override float FlightAcceleration => 2.5f;
-    protected override int VisualWing => ArmorIDs.Wing.BoneWings;
     protected override int Price => 5;
     protected override int Rarity => ItemRarityID.Red;
 
