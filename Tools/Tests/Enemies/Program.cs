@@ -296,6 +296,43 @@ Main.player[0].dead=false;echo.NPC.life=echo.NPC.lifeMax/2-1;echo.PostAI();Check
 using(var stream=new MemoryStream()){echo.NPC.localAI[2]=30;echo.SendExtraAI(new BinaryWriter(stream));stream.Position=0;Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;var client=new ScriptureArchiveEcho();client.SetDefaults();client.NPC.life=client.NPC.lifeMax;client.ReceiveExtraAI(new BinaryReader(stream));Check(client.NPC.defense==72&&Dust.Calls==dust+12,"Client receives shield duration and draws its activation");int count=Projectile.Spawns;for(int i=0;i<30;i++)client.PostAI();Check(client.NPC.defense==28&&Projectile.Spawns==count,"Client shield expires without attack execution");}
 Console.WriteLine($"Enemy regression complete total: {checks} assertions.");
 
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+var warnedEcho = new ScriptureArchiveEcho();
+warnedEcho.SetDefaults();
+warnedEcho.NPC.life = warnedEcho.NPC.lifeMax;
+Main.player[0].Center = warnedEcho.NPC.Center + new Vector2(100, 0);
+int echoShots = Projectile.Spawns;
+for (int frame = 0; frame < 74; frame++) warnedEcho.PostAI();
+warnedEcho.NPC.netUpdate = false;
+warnedEcho.PostAI();
+Check(warnedEcho.NPC.netUpdate && Projectile.Spawns == echoShots, "Archive echo synchronizes a warning thirty frames before release.");
+using (var phase = new MemoryStream())
+{
+    using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) warnedEcho.SendExtraAI(writer);
+    phase.Position = 0;
+    using var reader = new BinaryReader(phase);
+    var replica = new ScriptureArchiveEcho();
+    replica.SetDefaults();
+    Main.netMode = NetmodeID.MultiplayerClient;
+    Main.dedServ = false;
+    replica.ReceiveExtraAI(reader);
+    int beforeWarningDust = Dust.Calls;
+    replica.PostAI();
+    Vector2 sideRay = Vector2.UnitX.RotatedBy(MathHelper.ToRadians(12f));
+    Check(Dust.Calls == beforeWarningDust + 3 && Dust.LastPosition == replica.NPC.Center + sideRay * 56f
+        && Projectile.Spawns == echoShots, "The receiving echo draws three synchronized firing directions without spawning bolts.");
+}
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+Main.player[0].Center = warnedEcho.NPC.Center - new Vector2(100, 0);
+for (int frame = 0; frame < 29; frame++) warnedEcho.PostAI();
+Check(Projectile.Spawns == echoShots, "A target changing sides cannot advance the volley.");
+warnedEcho.PostAI();
+Check(Projectile.Spawns == echoShots + 3
+    && Projectile.LastVelocity == Vector2.UnitX.RotatedBy(MathHelper.ToRadians(12f)) * 6.5f,
+    "The three-bolt fan uses the original warning direction even after the player changes sides.");
+
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var hawk=new ThunderPatternHawk();hawk.SetDefaults();dust=Dust.Calls;
 int hawkContactSlot = -1;
 foreach (int mode in new[] { NetmodeID.Server, NetmodeID.MultiplayerClient })

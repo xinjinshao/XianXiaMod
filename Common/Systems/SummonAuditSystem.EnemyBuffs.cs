@@ -868,6 +868,9 @@ public partial class SummonAuditSystem
                         && enemy.localAI[2] == 0 && NewBolts().Length == 6,
                         "native wall cancels the third archive volley and prevents its shield");
                     RestoreWall();
+                    AuditEnemyWarningPackets(check, actor, enemy, output, windup: 74, warningFrames: 30,
+                        interrupt: PlaceWall);
+                    RestoreWall();
 
                     for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == windup - 1 && enemy.localAI[2] == 0 && NewBolts().Length == 6,
@@ -1797,6 +1800,7 @@ public partial class SummonAuditSystem
     private static void AuditEnemyWarningPackets(Action<bool, string> check, Player actor, NPC authority,
         AuditOutputSocket output, int windup, byte warningFrames, Action interrupt)
     {
+        int timerOffset = authority.ModNPC is ScriptureArchiveEcho ? 1 : 0;
         int slot = authority.whoAmI;
         var replica = new NPC { whoAmI = slot };
         var previousConnection = Netplay.Connection;
@@ -1830,7 +1834,7 @@ public partial class SummonAuditSystem
                 using (var writer = new BinaryWriter(sentPhase, System.Text.Encoding.UTF8, leaveOpen: true))
                     authority.ModNPC.SendExtraAI(writer);
                 check(kind == MessageID.SyncNPC && received.active && received.type == authority.type
-                    && ReferenceEquals(replica, received) && phase.Length > 0 && phase.GetBuffer()[0] == expected
+                    && ReferenceEquals(replica, received) && phase.Length > timerOffset && phase.GetBuffer()[timerOffset] == expected
                     && phase.ToArray().SequenceEqual(sentPhase.ToArray()),
                     "native NPC decoder starts and clears the warning timer on the same replica: " + authority.ModNPC.Name);
                 if (authority.ModNPC is ThunderPatternHawk && expected > 0)
@@ -1841,13 +1845,13 @@ public partial class SummonAuditSystem
                     check(direction == (actor.Center - authority.Center).SafeNormalize(Vector2.UnitY),
                         "native hawk warning packet carries the actual locked launch direction");
                 }
-                if (authority.ModNPC is StarAbyssLarva or MoonboneCultivator)
+                if (authority.ModNPC is StarAbyssLarva or MoonboneCultivator or ScriptureArchiveEcho)
                 {
-                    check(phase.Length == (expected > 0 ? 9 : 1),
+                    check(phase.Length == timerOffset + (expected > 0 ? 9 : 1),
                         "native warning sends direction only while active: " + authority.ModNPC.Name);
                     if (expected > 0)
                     {
-                        phase.Position = 1;
+                        phase.Position = timerOffset + 1;
                         using var warning = new BinaryReader(phase);
                         var direction = new Vector2(warning.ReadSingle(), warning.ReadSingle());
                         check(direction == (actor.Center - authority.Center).SafeNormalize(Vector2.UnitX),
