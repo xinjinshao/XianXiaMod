@@ -999,6 +999,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "saved-rare-pet.enabled").write_text(saved_pet, encoding="ascii")
             if os.environ.get("XIANXIA_TEST_RARE_DECORATIONS_ONLY") == "1":
                 (save / "rare-decorations-only.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_RARE_DECORATION_PLACEMENT") == "1":
+                (save / "rare-decoration-placement.enabled").touch()
         elif pills:
             (save / "pills.enabled").touch()
         elif ammo:
@@ -1427,6 +1429,20 @@ def run(engine, dotnet, package, readers, world):
                 for name, log_name in logs:
                     wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
+        if companions and os.environ.get("XIANXIA_TEST_RARE_DECORATION_PLACEMENT") == "1":
+            roles = ("server", "Reader0", "Reader1")
+            names = ("SpiritVeinWyrmTrophy", "AbyssalStarWombLamp", "MedicineKingCauldronDecoration", "SilentTabletDecoration")
+            for step, name in enumerate(names, 172):
+                for role in roles:
+                    (root / role / f"companion-{step}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback decoration placement {role} {name} stack=1")
+            for role in roles:
+                (root / role / "companion-176.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback decoration placement {role} restored")
+            print("Verified all four rare decorations through live hotbar placement", flush=True)
+            return
         saved_pet = os.environ.get("XIANXIA_TEST_SAVED_RARE_PET")
         if companions and saved_pet in ("golem", "tablet"):
             roles = ("server", "Reader0", "Reader1")

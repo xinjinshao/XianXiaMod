@@ -27,6 +27,7 @@ public sealed class LoopbackCompanionInput : ModPlayer
         audit.ApplyCompanionInput(Player);
         audit.SetCloudBottleJumpControls(Player);
         audit.SetRarePetInput(Player);
+        audit.SetRareDecorationPlacementInput(Player);
         return true;
     }
 
@@ -405,6 +406,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
         Player local = server ? null : Main.LocalPlayer;
+        if (companionStep >= DecorationPlacementStart)
+        {
+            CheckRareDecorationPlacement(server, owner, peer, local);
+            return;
+        }
         if (companionStep >= SavedRarePetStep)
         {
             CheckSavedRarePetJoin(owner, peer, local);
