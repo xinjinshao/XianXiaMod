@@ -13,18 +13,27 @@ public partial class LocalMultiplayerAuditSystem
     private const int CompanionTalismanBatStep = 100;
     private const int CompanionTalismanBatHitStep = 102;
     private const int CompanionTalismanBatWallStep = 104;
-    private bool companionBatBoltSeen;
+    private const int CompanionGardenVineStep = 106;
+    private const int CompanionGardenVineHitStep = 108;
+    private bool companionSpiritBoltSeen;
     private bool companionBatWarningCancelled;
     private bool companionBatWallVerified, companionBatRebuilding;
     private int companionBatWarningFrames;
     private int companionBatRebuildFrames;
 
-    private void CheckCompanionTalismanBat(Player owner, Player peer, Player local)
+    private void CheckCompanionSpiritBolt(Player owner, Player peer, Player local)
     {
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
+        bool vine = companionStep >= CompanionGardenVineStep;
+        string enemy = vine ? "garden vine" : "talisman bat";
+        float targetDistance = vine ? 208f : 112f;
+        float boltSpeed = vine ? 6f : 5f;
+        int warningTick = vine ? 105 : 95;
+        bool IsAuditNpc(NPC npc) => vine ? LoopbackCompanionTarget.IsGardenVine(npc)
+            : LoopbackCompanionTarget.IsTalismanBat(npc);
         Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
-        Vector2 left = origin - Vector2.UnitX * 112f;
-        Vector2 right = origin + Vector2.UnitX * 112f;
+        Vector2 left = origin - Vector2.UnitX * targetDistance;
+        Vector2 right = origin + Vector2.UnitX * targetDistance;
         Vector2 observer = origin + Vector2.UnitY * 144f;
         int wallX = Main.spawnTileX - 4, wallY = CompanionWallY - 2;
         const int wallHeight = 5;
@@ -37,7 +46,7 @@ public partial class LocalMultiplayerAuditSystem
             {
                 foreach (NPC npc in Main.ActiveNPCs)
                 {
-                    if (!LoopbackCompanionTarget.IsTalismanBat(npc)) continue;
+                    if (!IsAuditNpc(npc)) continue;
                     npc.active = false;
                     NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
                 }
@@ -54,19 +63,19 @@ public partial class LocalMultiplayerAuditSystem
                 PinCompanionPlayer(local, previous);
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
-            Report($"Loopback talisman bat cleanup {role} step={companionStep}");
-            if (companionStep > CompanionTalismanBatWallStep)
+            Report($"Loopback {enemy} cleanup {role} step={companionStep}");
+            if (companionStep > (vine ? CompanionGardenVineHitStep : CompanionTalismanBatWallStep))
             {
                 role = null;
                 return;
             }
-            companionLockedAttackSpawned = companionLockedAttackWarned = companionBatBoltSeen = false;
+            companionLockedAttackSpawned = companionLockedAttackWarned = companionSpiritBoltSeen = false;
             companionPositionFrames = 0;
             companionStep++;
             return;
         }
 
-        bool expectHit = companionStep == CompanionTalismanBatHitStep;
+        bool expectHit = companionStep == (vine ? CompanionGardenVineHitStep : CompanionTalismanBatHitStep);
         bool expectWall = companionStep == CompanionTalismanBatWallStep;
         if (expectWall && companionBatWallVerified && !companionBatRebuilding)
         {
@@ -103,7 +112,7 @@ public partial class LocalMultiplayerAuditSystem
             if (++companionPositionFrames % 5 == 0)
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             if (companionPositionFrames == 120)
-                Report($"Loopback talisman bat ready {role} step={companionStep}");
+                Report($"Loopback {enemy} ready {role} step={companionStep}");
         }
         else
         {
@@ -113,11 +122,12 @@ public partial class LocalMultiplayerAuditSystem
                     || Vector2.DistanceSquared(owner.Center, left) > 256f
                     || Vector2.DistanceSquared(peer.Center, observer) > 256f) return;
                 int slot = NPC.NewNPC(owner.GetSource_FromThis(), (int)origin.X, (int)origin.Y,
-                    ModContent.NPCType<TalismanBat>(), ai3: LoopbackCompanionTarget.TalismanBatMarker,
+                    vine ? ModContent.NPCType<HerbGardenVineSpirit>() : ModContent.NPCType<TalismanBat>(),
+                    ai3: vine ? LoopbackCompanionTarget.GardenVineMarker : LoopbackCompanionTarget.TalismanBatMarker,
                     Target: owner.whoAmI);
                 if (slot >= Main.maxNPCs)
                 {
-                    FailWipe("Unable to spawn the talisman bat");
+                    FailWipe($"Unable to spawn the {enemy}");
                     return;
                 }
                 Main.npc[slot].Center = origin;
@@ -132,7 +142,7 @@ public partial class LocalMultiplayerAuditSystem
         {
             foreach (NPC npc in Main.ActiveNPCs)
             {
-                if (!LoopbackCompanionTarget.IsTalismanBat(npc)) continue;
+                if (!IsAuditNpc(npc)) continue;
                 companionLockedAttackSpawned = true;
                 if (companionBatRebuilding && local == null && npc.localAI[0] != companionBatRebuildFrames++ % 120)
                 {
@@ -144,7 +154,7 @@ public partial class LocalMultiplayerAuditSystem
                 using var writer = new BinaryWriter(packet);
                 using var reader = new BinaryReader(packet);
                 npc.ModNPC.SendExtraAI(writer);
-                packet.Position = 0;
+                packet.Position = vine ? 13 : 0;
                 int remaining = reader.ReadByte();
                 if (companionLockedAttackWarned)
                 {
@@ -157,23 +167,23 @@ public partial class LocalMultiplayerAuditSystem
                 if (remaining == 0) break;
                 Vector2 aim = new(reader.ReadSingle(), reader.ReadSingle());
                 if (Vector2.DistanceSquared(aim, direction) > 0.01f
-                    || (local == null && (remaining != 25 || npc.localAI[0] != 95f)))
+                    || (local == null && (remaining != 25 || npc.localAI[vine ? 1 : 0] != warningTick)))
                 {
-                    FailWipe($"Unexpected talisman bat warning: {remaining} frames, aim {aim}");
+                    FailWipe($"Unexpected {enemy} warning: {remaining} frames, aim {aim}");
                     return;
                 }
                 companionLockedAttackWarned = true;
                 Report(companionBatRebuilding ? $"Loopback talisman bat rebuilt warning {role} right"
-                    : $"Loopback talisman bat warning {role} left step={companionStep}");
+                    : $"Loopback {enemy} warning {role} left step={companionStep}");
                 break;
             }
         }
 
         if (!companionLockedAttackSpawned) return;
         bool hurt = owner.statLife < CompanionCultivatorLife;
-        if (peer.statLife < CompanionCultivatorLife || (hurt && (!expectHit || !companionBatBoltSeen)))
+        if (peer.statLife < CompanionCultivatorLife || (hurt && (!expectHit || !companionSpiritBoltSeen)))
         {
-            FailWipe($"Unexpected talisman bat audit damage: target={owner.statLife} observer={peer.statLife}");
+            FailWipe($"Unexpected {enemy} audit damage: target={owner.statLife} observer={peer.statLife}");
             return;
         }
         foreach (Projectile bolt in Main.ActiveProjectiles)
@@ -185,16 +195,16 @@ public partial class LocalMultiplayerAuditSystem
                 return;
             }
             if (!companionLockedAttackWarned || Vector2.DistanceSquared(owner.Center, target) > 256f || !bolt.hostile
-                || Vector2.DistanceSquared(bolt.velocity, direction * 5f) > 0.04f
-                || (companionBatRebuilding && local == null && !companionBatBoltSeen
+                || Vector2.DistanceSquared(bolt.velocity, direction * boltSpeed) > 0.04f
+                || (companionBatRebuilding && local == null && !companionSpiritBoltSeen
                     && (companionBatRebuildFrames - 1) % 120 != 0))
             {
-                FailWipe($"Talisman bat bolt or target left the expected lane: {bolt.velocity}, target {owner.Center}");
+                FailWipe($"The {enemy} bolt or target left the expected lane: {bolt.velocity}, target {owner.Center}");
                 return;
             }
-            companionBatBoltSeen = true;
-            if (expectHit || Vector2.Dot(bolt.Center - origin, direction) < 132f) continue;
-            Report($"Loopback talisman bat {(companionBatRebuilding ? "rebuilt dodge" : "dodge")} {role} target={owner.statLife} observer={peer.statLife}");
+            companionSpiritBoltSeen = true;
+            if (expectHit || Vector2.Dot(bolt.Center - origin, direction) < targetDistance + 20f) continue;
+            Report($"Loopback {enemy} {(companionBatRebuilding ? "rebuilt dodge" : "dodge")} {role} target={owner.statLife} observer={peer.statLife}");
             companionStep++;
             return;
         }
@@ -218,7 +228,7 @@ public partial class LocalMultiplayerAuditSystem
             return;
         }
         if (!expectHit || !hurt) return;
-        Report($"Loopback talisman bat hit {role} target={owner.statLife} observer={peer.statLife}");
+        Report($"Loopback {enemy} hit {role} target={owner.statLife} observer={peer.statLife}");
         companionStep++;
     }
 }

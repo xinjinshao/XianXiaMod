@@ -972,6 +972,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "jade-worm-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_TALISMAN_BAT_ONLY") == "1":
                 (save / "talisman-bat-only.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_GARDEN_VINE_ONLY") == "1":
+                (save / "garden-vine-only.enabled").touch()
         elif pills:
             (save / "pills.enabled").touch()
         elif ammo:
@@ -1400,17 +1402,20 @@ def run(engine, dotnet, package, readers, world):
                 for name, log_name in logs:
                     wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
-        if companions and os.environ.get("XIANXIA_TEST_TALISMAN_BAT_ONLY") == "1":
+        garden_vine = os.environ.get("XIANXIA_TEST_GARDEN_VINE_ONLY") == "1"
+        if companions and (garden_vine or os.environ.get("XIANXIA_TEST_TALISMAN_BAT_ONLY") == "1"):
             roles = ("server", "Reader0", "Reader1")
-            for step, result in ((100, "dodge"), (102, "hit"), (104, "wall")):
+            enemy = "garden vine" if garden_vine else "talisman bat"
+            cases = ((106, "dodge"), (108, "hit")) if garden_vine else ((100, "dodge"), (102, "hit"), (104, "wall"))
+            for step, result in cases:
                 for role in roles[1:]:
                     (root / role / f"companion-{step}.enabled").touch()
                 for role in roles[1:]:
-                    wait_for(role, f"Loopback talisman bat ready {role} step={step}")
+                    wait_for(role, f"Loopback {enemy} ready {role} step={step}")
                 (root / "server" / f"companion-{step}.enabled").touch()
                 for role in roles:
-                    wait_for(role, f"Loopback talisman bat warning {role} left step={step}", timeout=150)
-                    wait_for(role, f"Loopback talisman bat {result} {role} target=")
+                    wait_for(role, f"Loopback {enemy} warning {role} left step={step}", timeout=150)
+                    wait_for(role, f"Loopback {enemy} {result} {role} target=")
                 if result == "wall":
                     (root / "server" / "talisman-bat-remove-wall.enabled").touch()
                     for role in roles:
@@ -1419,8 +1424,8 @@ def run(engine, dotnet, package, readers, world):
                 for role in roles:
                     (root / role / f"companion-{step + 1}.enabled").touch()
                 for role in roles:
-                    wait_for(role, f"Loopback talisman bat cleanup {role} step={step + 1}")
-            print("Verified live Talisman Bat warning, dodge, damage, wall cancellation and recovery across two clients", flush=True)
+                    wait_for(role, f"Loopback {enemy} cleanup {role} step={step + 1}")
+            print(f"Verified live {enemy} cases across two clients: {', '.join(result for _, result in cases)}", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_JADE_WORM_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")

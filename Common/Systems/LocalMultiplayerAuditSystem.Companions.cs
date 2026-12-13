@@ -55,6 +55,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int JadeWormMarker = 6204;
     internal const int JadeWormContactMarker = 6205;
     internal const int TalismanBatMarker = 6206;
+    internal const int GardenVineMarker = 6207;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -77,13 +78,14 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal static bool IsJadeWorm(NPC npc) => npc.ModNPC is ShatteredJadeWorm
         && npc.ai[3] is JadeWormMarker or JadeWormContactMarker;
     internal static bool IsTalismanBat(NPC npc) => npc.ModNPC is TalismanBat && npc.ai[3] == TalismanBatMarker;
+    internal static bool IsGardenVine(NPC npc) => npc.ModNPC is HerbGardenVineSpirit && npc.ai[3] == GardenVineMarker;
 
     public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
         IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
 
     public override bool PreAI(NPC npc)
     {
-        if (IsTalismanBat(npc))
+        if (IsTalismanBat(npc) || IsGardenVine(npc))
         {
             npc.Center = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);
             npc.velocity = Vector2.Zero;
@@ -346,7 +348,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         Player local = server ? null : Main.LocalPlayer;
         if (companionStep >= CompanionTalismanBatStep)
         {
-            CheckCompanionTalismanBat(owner, peer, local);
+            CheckCompanionSpiritBolt(owner, peer, local);
             return;
         }
         if (companionStep >= CompanionLarvaStep)
