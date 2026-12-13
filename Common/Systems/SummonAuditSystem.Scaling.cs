@@ -212,6 +212,54 @@ public partial class SummonAuditSystem
         }
     }
 
+    private static void AuditCloudlingStrikeReplica(Action<bool, string> check, Projectile cancelledStrike,
+        byte[] activePacket, NPC boss, NPC cloudling)
+    {
+        using var cancelledPacket = new MemoryStream();
+        cancelledStrike.ModProjectile.SendExtraAI(new BinaryWriter(cancelledPacket));
+        var original = (Main.netMode, Main.myPlayer, boss.active, boss.target);
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = 0;
+            boss.active = true;
+            var replica = new Projectile();
+            replica.SetDefaults(cancelledStrike.type);
+            replica.Center = cancelledStrike.Center;
+            replica.velocity = Vector2.UnitY * 11f;
+            using var active = new MemoryStream(activePacket);
+            using var activeReader = new BinaryReader(active);
+            void ReceiveActive()
+            {
+                active.Position = 0;
+                replica.ModProjectile.ReceiveExtraAI(activeReader);
+            }
+            ReceiveActive();
+            check(replica.ModProjectile.CanDamage() == true, "native cloudling replica starts with a valid boss source");
+
+            boss.target = Main.maxPlayers;
+            check(cloudling.active && replica.ModProjectile.CanDamage() == false,
+                "native cloudling replica rejects an attack when the boss loses its target");
+            boss.target = original.target;
+            boss.active = false;
+            ReceiveActive();
+            replica.ModProjectile.AI();
+            check(replica.ModProjectile.CanDamage() == false && replica.velocity == Vector2.Zero
+                && replica.timeLeft == TribulationLightningProjectile.Lifetime,
+                "native cloudling replica stops on source loss despite an active replay and does not retire itself");
+
+            cancelledPacket.Position = 0;
+            using var retirement = new BinaryReader(cancelledPacket);
+            replica.ModProjectile.ReceiveExtraAI(retirement);
+            boss.active = true;
+            ReceiveActive();
+            check(replica.ModProjectile.CanDamage() == false
+                && replica.timeLeft == TribulationLightningProjectile.CancellationFade,
+                "native cloudling replica retains server cancellation after active replay and source restoration");
+        }
+        finally { (Main.netMode, Main.myPlayer, boss.active, boss.target) = original; }
+    }
+
     private static void AuditEnemyRangedDamage(Action<bool, string> check, NPC enemy, Player target,
         List<Projectile> ownedProjectiles, string name, int contactDamage, int launchDamage, int windup, int shotCount)
     {

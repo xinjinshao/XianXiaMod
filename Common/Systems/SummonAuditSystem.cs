@@ -1037,6 +1037,7 @@ public partial class SummonAuditSystem : ModSystem
                 };
                 Projectile shot = null;
                 Projectile releasedStrike = null;
+                byte[] activeStrikePacket = null;
                 if (shotType != 0)
                 {
                     int shotSlot = Projectile.NewProjectile(deathChild.GetSource_FromAI(), deathChild.Center,
@@ -1065,6 +1066,11 @@ public partial class SummonAuditSystem : ModSystem
                         Check(released.Length == 1 && released[0].ModProjectile.CanDamage() == true,
                             "native warning expiry releases one dangerous cloudling strike while the boss is present");
                         releasedStrike = released[0];
+                        using (var snapshot = new MemoryStream())
+                        {
+                            releasedStrike.ModProjectile.SendExtraAI(new BinaryWriter(snapshot));
+                            activeStrikePacket = snapshot.ToArray();
+                        }
                         AuditHostileProjectileHealthLoss(Check, releasedStrike, Main.player[0], releasedStrike.Center, 10,
                             "summoned cloudling lightning");
                     }
@@ -1079,6 +1085,7 @@ public partial class SummonAuditSystem : ModSystem
                     releasedStrike.ModProjectile.AI();
                     Check(releasedStrike.timeLeft == TribulationLightningProjectile.CancellationFade && releasedStrike.velocity == Vector2.Zero,
                         "released cloudling lightning stops moving and enters its source-loss fade");
+                    AuditCloudlingStrikeReplica(Check, releasedStrike, activeStrikePacket, deathParent, deathChild);
                 }
                 if (shot != null)
                 {
