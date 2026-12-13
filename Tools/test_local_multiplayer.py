@@ -1406,7 +1406,7 @@ def run(engine, dotnet, package, readers, world):
 
         if companions and os.environ.get("XIANXIA_TEST_CLOUDLING_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
-            for step, result in ((118, "hit"), (120, "source loss")):
+            for step, result in ((118, "hit"), (120, "source loss"), (122, "warning loss")):
                 for role in roles[1:]:
                     (root / role / f"companion-{step}.enabled").touch()
                 for role in roles[1:]:
@@ -1414,13 +1414,14 @@ def run(engine, dotnet, package, readers, world):
                 (root / "server" / f"companion-{step}.enabled").touch()
                 for role in roles:
                     wait_for(role, f"Loopback cloudling warning {role} step={step}")
-                    wait_for(role, f"Loopback cloudling strike {role} step={step}")
+                    if result != "warning loss":
+                        wait_for(role, f"Loopback cloudling strike {role} step={step}")
                     wait_for(role, f"Loopback cloudling {result} {role} target=")
                 for role in roles:
                     (root / role / f"companion-{step + 1}.enabled").touch()
                 for role in roles:
                     wait_for(role, f"Loopback cloudling cleanup {role} step={step + 1}")
-            print("Verified live cloudling lightning collision and source loss across two clients", flush=True)
+            print("Verified live cloudling collision and source loss before and after lightning release", flush=True)
             return
         garden_vine = os.environ.get("XIANXIA_TEST_GARDEN_VINE_ONLY") == "1"
         if companions and (garden_vine or os.environ.get("XIANXIA_TEST_TALISMAN_BAT_ONLY") == "1"):

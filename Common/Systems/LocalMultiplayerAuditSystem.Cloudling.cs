@@ -12,14 +12,17 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private const int CompanionCloudlingStep = 118;
     private const int CompanionCloudlingSourceLossStep = 120;
+    private const int CompanionCloudlingWarningLossStep = 122;
     private bool companionCloudlingSpawned, companionCloudlingWarningSeen;
     private int companionCloudlingStrikeFrames;
+    private int companionCloudlingWarningFrames;
 
     private void CheckCompanionCloudling(Player owner, Player peer, Player local)
     {
         Vector2 target = new(Main.spawnTileX * 16, CompanionWallY * 16);
         Vector2 observer = target + Vector2.UnitX * 144f;
-        bool expectSourceLoss = companionStep == CompanionCloudlingSourceLossStep;
+        bool expectSourceLoss = companionStep >= CompanionCloudlingSourceLossStep;
+        bool cancelWarning = companionStep == CompanionCloudlingWarningLossStep;
         bool IsAttack(Projectile p) => p.ModProjectile is TribulationWarningLineProjectile or TribulationLightningProjectile
             && System.Math.Abs(p.Center.X - target.X) < 2f;
         if (companionStep % 2 != 0)
@@ -41,11 +44,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
             Report($"Loopback cloudling cleanup {role} step={companionStep}");
-            if (companionStep > CompanionCloudlingSourceLossStep) role = null;
+            if (companionStep > CompanionCloudlingWarningLossStep) role = null;
             else
             {
                 companionCloudlingSpawned = companionCloudlingWarningSeen = false;
                 companionCloudlingStrikeFrames = companionPositionFrames = 0;
+                companionCloudlingWarningFrames = 0;
                 companionStep++;
             }
             return;
@@ -119,6 +123,11 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionCloudlingWarningSeen = true;
                 Report($"Loopback cloudling warning {role} step={companionStep}");
             }
+            if (cancelWarning && attack.ModProjectile is TribulationLightningProjectile)
+            {
+                FailWipe($"A cancelled cloudling warning released lightning on {role}");
+                return;
+            }
             if (attack.ModProjectile is TribulationLightningProjectile && companionCloudlingStrikeFrames == 0
                 && attack.ModProjectile.CanDamage() == true)
             {
@@ -138,10 +147,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"Unexpected cloudling audit damage: target={owner.statLife} observer={peer.statLife}");
             return;
         }
-        if (companionCloudlingStrikeFrames == 0) return;
+        if (!cancelWarning && companionCloudlingStrikeFrames == 0) return;
         if (expectSourceLoss)
         {
-            if (++companionCloudlingStrikeFrames == 10 && local == null)
+            int elapsed = cancelWarning ? ++companionCloudlingWarningFrames : ++companionCloudlingStrikeFrames;
+            if (elapsed == 10 && local == null)
             {
                 foreach (NPC npc in Main.ActiveNPCs)
                 {
@@ -150,7 +160,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
                 }
             }
-            if (companionCloudlingStrikeFrames < 65) return;
+            if (elapsed < 65) return;
             if (attackActive)
             {
                 FailWipe($"The cancelled cloudling attack remained active on {role}");
@@ -162,7 +172,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 FailWipe($"The cloudling or its source remained active on {role}");
                 return;
             }
-            Report($"Loopback cloudling source loss {role} target={owner.statLife} observer={peer.statLife}");
+            string result = cancelWarning ? "warning loss" : "source loss";
+            Report($"Loopback cloudling {result} {role} target={owner.statLife} observer={peer.statLife}");
         }
         else
         {
