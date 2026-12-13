@@ -1019,6 +1019,8 @@ def run(engine, dotnet, package, readers, world):
                     (save / "tablet-guard-pursuit-wall.enabled").touch()
             if os.environ.get("XIANXIA_TEST_TABLET_GUARD_SPAWN") == "1":
                 (save / "tablet-guard-spawn.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_HEAVEN_POPULATION") == "1":
+                (save / "heaven-population.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_LAMP_VISUAL") == "1":
                 (save / "rare-lamp-visual.enabled").touch()
         elif pills:
@@ -1470,6 +1472,25 @@ def run(engine, dotnet, package, readers, world):
                 for name, log_name in logs:
                     wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
+        if companions and os.environ.get("XIANXIA_TEST_HEAVEN_POPULATION") == "1":
+            roles = ("server", "Reader0", "Reader1")
+            for role in roles:
+                (root / role / "companion-214.enabled").touch()
+            for role in roles[1:]:
+                wait_for(role, f"Loopback heaven population ready {role}")
+            (root / "server" / "heaven-population-start.enabled").touch()
+            wait_for("server", "Loopback heaven population gated ticks=3600 ", timeout=140)
+            wait_for("server", "Loopback heaven population unlocked ticks=7200 ", timeout=240)
+            log = (root / "server.log").read_text(encoding="utf8", errors="replace")
+            for phase in ("gated", "unlocked"):
+                match = re.search(rf"Loopback heaven population {phase} ticks=\d+ candidates=(\d+).*", log)
+                if not match:
+                    raise RuntimeError(f"Missing natural heaven court population summary for {phase}")
+                print(match.group(0), flush=True)
+            for role in roles:
+                (root / role / "heaven-population-finish.enabled").touch()
+                wait_for(role, f"Loopback heaven population finished {role}")
+            return
         if companions and os.environ.get("XIANXIA_TEST_TABLET_GUARD_SPAWN") == "1":
             roles = ("server", "Reader0", "Reader1")
             for role in roles:
