@@ -41,6 +41,8 @@ public partial class CelestialPuppet
 
     private bool HasSynchronizedSummonTarget() => HasSummonSource() && NPC.target == Main.npc[parentSlot].target;
 
+    internal bool HasValidSummonTargetForShot => !puppetSummon || HasSynchronizedSummonTarget();
+
     private bool SynchronizeSummonTarget()
     {
         if (!puppetSummon) return true;

@@ -67,7 +67,10 @@ internal sealed class HostileSourceBinding
         NPC parent = Main.npc[sourceSlot];
         if (parent == null || parent.type != sourceType || sourceNpcIdentity <= 0 || !BossTargeting.HasLivingTarget(parent)
             || GetNpcIdentity(parent) != sourceNpcIdentity) return false;
-        if (parent.ModNPC is HerbGardenVineSpirit { HasValidSummonTargetForShot: false }) return false;
+        if (parent.ModNPC is HerbGardenVineSpirit { HasValidSummonTargetForShot: false }
+            or CelestialPuppet { HasValidSummonTargetForShot: false }
+            or ArchivedImmortalSoul { HasValidSummonTargetForShot: false }
+            or TribulationCloudling { HasValidSummonTargetForShot: false }) return false;
         if (Main.netMode == NetmodeID.MultiplayerClient && suppressedByTide) return false;
         if (parent.TryGetGlobalNPC<SpiritTideEnemies>(out var tide) && !tide.CanAttack)
         {

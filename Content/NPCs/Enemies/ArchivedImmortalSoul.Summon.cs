@@ -42,6 +42,8 @@ public partial class ArchivedImmortalSoul
 
     private bool HasSynchronizedSummonTarget() => HasSummonSource() && NPC.target == Main.npc[parentSlot].target;
 
+    internal bool HasValidSummonTargetForShot => !moonSummon || HasSynchronizedSummonTarget();
+
     private bool SynchronizeSummonTarget()
     {
         if (!moonSummon) return true;

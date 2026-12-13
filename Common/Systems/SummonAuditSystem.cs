@@ -12,6 +12,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.NPCs.Enemies;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Systems;
 
@@ -1025,7 +1026,44 @@ public partial class SummonAuditSystem : ModSystem
             foreach(var deathPair in bindingPairs.Append((ModContent.NPCType<BlackFurnaceIronGolem>(),ModContent.NPCType<IronShardSpirit>(),0))) {
                 int deathParentIndex=NPC.NewNPC(new EntitySource_Misc("XianXiaCompanionDeathAudit"),x,y+48,deathPair.Item1);Check(deathParentIndex>=0&&deathParentIndex<Main.maxNPCs,"registered source-death parent created");NPC deathParent=Main.npc[deathParentIndex];owned.Add(deathParent);deathParent.target=0;
                 int deathChildIndex=NPC.NewNPC(deathParent.GetSource_FromAI(),x+64,y+48,deathPair.Item2,ai0:deathParentIndex);Check(deathChildIndex>=0&&deathChildIndex<Main.maxNPCs,"registered source-death companion created");NPC deathChild=Main.npc[deathChildIndex];owned.Add(deathChild);deathChild.target=0;
-                Check(deathChild.ModNPC.CanBeHitByItem(Main.player[0],new Item())==null&&deathChild.ModNPC.CanBeHitByProjectile(new Projectile())==null,"registered valid source retains incoming hit behavior");deathParent.active=false;
+                Check(deathChild.ModNPC.CanBeHitByItem(Main.player[0],new Item())==null&&deathChild.ModNPC.CanBeHitByProjectile(new Projectile())==null,"registered valid source retains incoming hit behavior");
+                bool lightningMarker = deathChild.ModNPC is TribulationCloudling;
+                int shotType = deathChild.ModNPC switch
+                {
+                    TribulationCloudling => ModContent.ProjectileType<TribulationWarningLineProjectile>(),
+                    ArchivedImmortalSoul or CelestialPuppet => ModContent.ProjectileType<BossSpiritBoltProjectile>(),
+                    HerbGardenVineSpirit => ModContent.ProjectileType<EnemySpiritBoltProjectile>(),
+                    _ => 0
+                };
+                Projectile shot = null;
+                if (shotType != 0)
+                {
+                    int shotSlot = Projectile.NewProjectile(deathChild.GetSource_FromAI(), deathChild.Center,
+                        lightningMarker ? Vector2.Zero : Vector2.UnitX, shotType, 10, 0f);
+                    Check(shotSlot < Main.maxProjectiles, "registered companion attack created");
+                    shot = Main.projectile[shotSlot];
+                    ownedProjectiles.Add(shot);
+                    int initialLifetime = shot.timeLeft;
+                    shot.ModProjectile.AI();
+                    Check(shot.timeLeft == initialLifetime && (lightningMarker || shot.ModProjectile.CanDamage() == true),
+                        "registered companion attack retains its lifetime and damage with a valid source");
+                }
+                deathParent.active = false;
+                if (shot != null)
+                {
+                    Check(deathChild.active && shot.ModProjectile.CanDamage() == false,
+                        "registered companion attack cannot hurt before its still-active emitter despawns");
+                    if (lightningMarker)
+                    {
+                        var beforeExpiry = Main.projectile.Where(p => p.active).ToHashSet();
+                        shot.ModProjectile.OnKill(0);
+                        Projectile[] leaked = Main.projectile.Where(p => p.active && !beforeExpiry.Contains(p)).ToArray();
+                        ownedProjectiles.AddRange(leaked);
+                        Check(leaked.Length == 0, "registered cloudling warning cannot release lightning after source loss");
+                    }
+                    shot.ModProjectile.AI();
+                    Check(shot.timeLeft == 6, "registered companion attack enters the source-loss fade");
+                }
                 Check(deathChild.ModNPC.CanBeHitByItem(Main.player[0],new Item())==false&&deathChild.ModNPC.CanBeHitByProjectile(new Projectile())==false,"registered source loss blocks incoming hit before AI");int[] previousCompanionKills=(int[])NPC.killCount.Clone();int deathResult=deathChild.StrikeNPC(new NPC.HitInfo{Damage=deathChild.life+100,HitDirection=1},noPlayerInteraction:true);
                 Check(deathResult>0&&!deathChild.active,"registered native lethal strike cleans invalid source companion");Check(NPC.killCount.SequenceEqual(previousCompanionKills)&&!Main.item.Any(item=>item?.active==true&&!previousItems.Contains(item)),"registered invalid source fatal strike gives no items or kill progression");
             }

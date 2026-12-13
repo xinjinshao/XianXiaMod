@@ -32,6 +32,18 @@ namespace XianXia.Content.NPCs.Enemies
     {
         public bool HasValidSummonTargetForShot { get; set; } = true;
     }
+    public class CelestialPuppet : Terraria.ModLoader.ModNPC
+    {
+        public bool HasValidSummonTargetForShot { get; set; } = true;
+    }
+    public class ArchivedImmortalSoul : Terraria.ModLoader.ModNPC
+    {
+        public bool HasValidSummonTargetForShot { get; set; } = true;
+    }
+    public class TribulationCloudling : Terraria.ModLoader.ModNPC
+    {
+        public bool HasValidSummonTargetForShot { get; set; } = true;
+    }
 }
 namespace Terraria.DataStructures{public interface IEntitySource{}public class EntitySource_Parent(object entity):IEntitySource{public object Entity=entity;}public class NaturalSource:IEntitySource{}}
 

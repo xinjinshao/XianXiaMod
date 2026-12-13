@@ -41,6 +41,8 @@ public partial class TribulationCloudling
 
     private bool HasSynchronizedSummonTarget() => HasSummonSource() && NPC.target == Main.npc[parentSlot].target;
 
+    internal bool HasValidSummonTargetForShot => !cloudSummon || HasSynchronizedSummonTarget();
+
     private bool SynchronizeSummonTarget()
     {
         if (!cloudSummon) return true;
