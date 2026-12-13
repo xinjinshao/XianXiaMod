@@ -155,7 +155,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (File.Exists(Path.Combine(root, "companions.enabled")))
         {
             phase = Phase.Companions;
-            companionStep = File.Exists(Path.Combine(root, "larva-only.enabled")) ? CompanionLarvaStep
+            companionStep = File.Exists(Path.Combine(root, "moonbone-only.enabled")) ? CompanionMoonboneStep
+                : File.Exists(Path.Combine(root, "larva-only.enabled")) ? CompanionLarvaStep
                 : File.Exists(Path.Combine(root, "cultivator-only.enabled")) ? CompanionCultivatorStep
                 : role == "Reader0" && File.Exists(Path.Combine(root, "companion-reconnect.enabled")) ? 33 : 0;
             companionItems = new[]

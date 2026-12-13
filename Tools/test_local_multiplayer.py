@@ -958,6 +958,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "cultivator-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_LARVA_ONLY") == "1":
                 (save / "larva-only.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_MOONBONE_ONLY") == "1":
+                (save / "moonbone-only.enabled").touch()
         elif pills:
             (save / "pills.enabled").touch()
         elif ammo:
@@ -1386,6 +1388,22 @@ def run(engine, dotnet, package, readers, world):
                 for name, log_name in logs:
                     wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
+        if companions and os.environ.get("XIANXIA_TEST_MOONBONE_ONLY") == "1":
+            roles = ("server", "Reader0", "Reader1")
+            for role in roles[1:]:
+                (root / role / "companion-58.enabled").touch()
+            for role in roles[1:]:
+                wait_for(role, f"Loopback moonbone ready {role}")
+            (root / "server" / "companion-58.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback moonbone warning {role} left")
+                wait_for(role, f"Loopback moonbone combo {role} left after target switched right")
+            for role in roles:
+                (root / role / "companion-59.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback moonbone cleanup {role}")
+            print("Verified live Moonbone Cultivator warning, dash, and bolt", flush=True)
+            return
         if companions and os.environ.get("XIANXIA_TEST_LARVA_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
             for role in roles[1:]:
