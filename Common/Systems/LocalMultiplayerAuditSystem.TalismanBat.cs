@@ -15,7 +15,9 @@ public partial class LocalMultiplayerAuditSystem
     private const int CompanionTalismanBatWallStep = 104;
     private bool companionBatBoltSeen;
     private bool companionBatWarningCancelled;
+    private bool companionBatWallVerified, companionBatRebuilding;
     private int companionBatWarningFrames;
+    private int companionBatRebuildFrames;
 
     private void CheckCompanionTalismanBat(Player owner, Player peer, Player local)
     {
@@ -66,7 +68,25 @@ public partial class LocalMultiplayerAuditSystem
 
         bool expectHit = companionStep == CompanionTalismanBatHitStep;
         bool expectWall = companionStep == CompanionTalismanBatWallStep;
-        Vector2 target = companionLockedAttackWarned && !expectHit && !expectWall ? right : left;
+        if (expectWall && companionBatWallVerified && !companionBatRebuilding)
+        {
+            if (local == null && File.Exists(Path.Combine(Main.SavePath, "talisman-bat-remove-wall.enabled")))
+            {
+                for (int y = wallY; y < wallY + wallHeight; y++) Main.tile[wallX, y].ClearEverything();
+                NetMessage.SendTileSquare(-1, wallX, wallY, 1, wallHeight);
+                companionAttackWallPlaced = false;
+            }
+            if (!WorldGen.SolidTile(wallX, CompanionWallY))
+            {
+                companionBatRebuilding = true;
+                companionLockedAttackWarned = false;
+                companionBatWarningFrames = 0;
+            }
+        }
+        Vector2 target = companionBatRebuilding
+            ? (companionLockedAttackWarned ? left : right)
+            : (companionLockedAttackWarned && !expectHit && !expectWall ? right : left);
+        Vector2 direction = companionBatRebuilding ? Vector2.UnitX : -Vector2.UnitX;
         if (local != null)
         {
             companionReturnPosition ??= local.Center;
@@ -114,6 +134,12 @@ public partial class LocalMultiplayerAuditSystem
             {
                 if (!LoopbackCompanionTarget.IsTalismanBat(npc)) continue;
                 companionLockedAttackSpawned = true;
+                if (companionBatRebuilding && local == null && npc.localAI[0] != companionBatRebuildFrames++ % 120)
+                {
+                    FailWipe($"Unexpected talisman bat charge timer after wall removal: {npc.localAI[0]}");
+                    return;
+                }
+                if (companionBatRebuilding && companionLockedAttackWarned) break;
                 using var packet = new MemoryStream();
                 using var writer = new BinaryWriter(packet);
                 using var reader = new BinaryReader(packet);
@@ -130,14 +156,15 @@ public partial class LocalMultiplayerAuditSystem
                 }
                 if (remaining == 0) break;
                 Vector2 aim = new(reader.ReadSingle(), reader.ReadSingle());
-                if (Vector2.DistanceSquared(aim, -Vector2.UnitX) > 0.01f
+                if (Vector2.DistanceSquared(aim, direction) > 0.01f
                     || (local == null && (remaining != 25 || npc.localAI[0] != 95f)))
                 {
                     FailWipe($"Unexpected talisman bat warning: {remaining} frames, aim {aim}");
                     return;
                 }
                 companionLockedAttackWarned = true;
-                Report($"Loopback talisman bat warning {role} left step={companionStep}");
+                Report(companionBatRebuilding ? $"Loopback talisman bat rebuilt warning {role} right"
+                    : $"Loopback talisman bat warning {role} left step={companionStep}");
                 break;
             }
         }
@@ -152,24 +179,26 @@ public partial class LocalMultiplayerAuditSystem
         foreach (Projectile bolt in Main.ActiveProjectiles)
         {
             if (!IsBolt(bolt)) continue;
-            if (expectWall)
+            if (expectWall && !companionBatRebuilding)
             {
                 FailWipe("The talisman bat fired despite the wall interrupting its warning");
                 return;
             }
             if (!companionLockedAttackWarned || Vector2.DistanceSquared(owner.Center, target) > 256f || !bolt.hostile
-                || Vector2.DistanceSquared(bolt.velocity, -Vector2.UnitX * 5f) > 0.04f)
+                || Vector2.DistanceSquared(bolt.velocity, direction * 5f) > 0.04f
+                || (companionBatRebuilding && local == null && !companionBatBoltSeen
+                    && (companionBatRebuildFrames - 1) % 120 != 0))
             {
                 FailWipe($"Talisman bat bolt or target left the expected lane: {bolt.velocity}, target {owner.Center}");
                 return;
             }
             companionBatBoltSeen = true;
-            if (expectHit || bolt.Center.X > left.X - 20f) continue;
-            Report($"Loopback talisman bat dodge {role} target={owner.statLife} observer={peer.statLife}");
+            if (expectHit || Vector2.Dot(bolt.Center - origin, direction) < 132f) continue;
+            Report($"Loopback talisman bat {(companionBatRebuilding ? "rebuilt dodge" : "dodge")} {role} target={owner.statLife} observer={peer.statLife}");
             companionStep++;
             return;
         }
-        if (expectWall && companionLockedAttackWarned)
+        if (expectWall && !companionBatRebuilding && companionLockedAttackWarned && !companionBatWallVerified)
         {
             if (++companionBatWarningFrames == 7 && local == null)
             {
@@ -185,7 +214,7 @@ public partial class LocalMultiplayerAuditSystem
             }
             if (companionBatWarningFrames < 40 || !companionBatWarningCancelled) return;
             Report($"Loopback talisman bat wall {role} target={owner.statLife} observer={peer.statLife}");
-            companionStep++;
+            companionBatWallVerified = true;
             return;
         }
         if (!expectHit || !hurt) return;

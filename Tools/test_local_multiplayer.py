@@ -1411,11 +1411,16 @@ def run(engine, dotnet, package, readers, world):
                 for role in roles:
                     wait_for(role, f"Loopback talisman bat warning {role} left step={step}", timeout=150)
                     wait_for(role, f"Loopback talisman bat {result} {role} target=")
+                if result == "wall":
+                    (root / "server" / "talisman-bat-remove-wall.enabled").touch()
+                    for role in roles:
+                        wait_for(role, f"Loopback talisman bat rebuilt warning {role} right", timeout=150)
+                        wait_for(role, f"Loopback talisman bat rebuilt dodge {role} target=400 observer=400")
                 for role in roles:
                     (root / role / f"companion-{step + 1}.enabled").touch()
                 for role in roles:
                     wait_for(role, f"Loopback talisman bat cleanup {role} step={step + 1}")
-            print("Verified live Talisman Bat warning, dodge, projectile damage and wall cancellation across two clients", flush=True)
+            print("Verified live Talisman Bat warning, dodge, damage, wall cancellation and recovery across two clients", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_JADE_WORM_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
