@@ -11,6 +11,8 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private const int CompanionCloudBottleJumpStep = 132;
     private const int CompanionCloudBottleStackedJumpStep = 134;
+    private const int CompanionJiaoWingStep = 136;
+    private const int CompanionMoonboneWingStep = 138;
     private const int SecondCloudBottleSlot = 4;
     private const int CloudJumpPress = 13;
     private const int ExtraPress = 25;
@@ -22,7 +24,8 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private bool IsCloudBottleJumpPlayer(Player player) =>
         cloudJumpFrame > 0 && Main.netMode == NetmodeID.MultiplayerClient && player == Main.LocalPlayer
-        && player.whoAmI == 0 && companionStep is CompanionCloudBottleJumpStep or CompanionCloudBottleStackedJumpStep;
+        && player.whoAmI == 0 && companionStep is CompanionCloudBottleJumpStep or CompanionCloudBottleStackedJumpStep
+            or CompanionJiaoWingStep or CompanionMoonboneWingStep;
 
     internal void BeginCloudBottleJumpInput(Player player)
     {
@@ -42,7 +45,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     internal void SetCloudBottleJumpControls(Player player)
     {
         if (IsCloudBottleJumpPlayer(player))
-            player.controlJump = cloudJumpFrame is 1 or CloudJumpPress or ExtraPress;
+            player.controlJump = companionStep >= CompanionJiaoWingStep || cloudJumpFrame is 1 or CloudJumpPress or ExtraPress;
     }
 
     internal void CountCloudBottleJump(Player player)
@@ -51,8 +54,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             cloudJumpStarts++;
     }
 
-    private void CheckCompanionCloudBottleJump(Player owner, Player peer, Player local)
+    private void CheckCompanionAccessoryFlight(Player owner, Player peer, Player local)
     {
+        bool wings = companionStep >= CompanionJiaoWingStep;
+        bool jiao = companionStep == CompanionJiaoWingStep;
+        string probe = wings ? "rare wing" : "cloud jump";
+        int finalStep = wings ? CompanionMoonboneWingStep : CompanionCloudBottleStackedJumpStep;
+        int wingType = jiao ? ModContent.ItemType<ThunderMarshJiaoWing>() : ModContent.ItemType<MoonboneImmortalWingAccessory>();
+        int flightLimit = jiao ? 120 : 180;
         int floorY = CompanionWallY;
         int floorX = Main.spawnTileX - 3;
         const int floorWidth = 7;
@@ -64,7 +73,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 PinCompanionPlayer(local, position);
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
-                if (companionStep > CompanionCloudBottleStackedJumpStep && local == owner)
+                if (companionStep > finalStep && local == owner)
                 {
                     owner.armor[CloudBottleSlot] = cloudBottleOriginalItem;
                     owner.armor[SecondCloudBottleSlot] = cloudJumpOriginalSecondItem;
@@ -73,8 +82,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                         number2: PlayerItemSlotID.Armor0 + SecondCloudBottleSlot);
                 }
             }
-            Report($"Loopback cloud jump cleanup {role} step={companionStep}");
-            if (companionStep > CompanionCloudBottleStackedJumpStep)
+            Report($"Loopback {probe} cleanup {role} step={companionStep}");
+            if (companionStep > finalStep)
             {
                 if (local == null)
                 {
@@ -111,7 +120,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 cloudBottleOriginalItem ??= owner.armor[CloudBottleSlot];
                 cloudJumpOriginalSecondItem ??= owner.armor[SecondCloudBottleSlot];
-                owner.armor[CloudBottleSlot] = new Item(ModContent.ItemType<TribulationCloudBottle>());
+                owner.armor[CloudBottleSlot] = new Item(wings ? wingType : ModContent.ItemType<TribulationCloudBottle>());
                 owner.armor[SecondCloudBottleSlot] = companionStep == CompanionCloudBottleStackedJumpStep
                     ? new Item(ItemID.CloudinaBottle) : new Item();
                 SendCloudBottleEquipment(owner);
@@ -121,10 +130,32 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (cloudJumpFrame == 0)
             {
                 PinCompanionPlayer(owner, launch);
-                if (companionPositionFrames >= 120
-                    && owner.GetJumpState(ExtraJump.CloudInABottle).Available
+                bool restoredFlight = wings ? owner.wingTime == flightLimit && owner.wingTimeMax == flightLimit
+                    : owner.GetJumpState(ExtraJump.CloudInABottle).Available;
+                if (companionPositionFrames >= 120 && restoredFlight
                     && File.Exists(Path.Combine(Main.SavePath, $"cloud-jump-go-{companionStep}.enabled")))
                     cloudJumpFrame = 1;
+            }
+            else if (wings)
+            {
+                int elapsed = cloudJumpFrame - 1;
+                NetMessage.SendData(MessageID.PlayerControls, number: owner.whoAmI);
+                if (elapsed == 0 && owner.wingTime == flightLimit) return;
+                if (owner.wingsLogic != owner.armor[CloudBottleSlot].wingSlot || owner.wingTime != flightLimit - elapsed - 1)
+                {
+                    FailWipe($"Rare wing flight mismatch: step={companionStep}, frames={elapsed + 1}, remaining={owner.wingTime}");
+                    return;
+                }
+                cloudJumpFrame++;
+                if (owner.wingTime != 0) return;
+                if (launch.Y - owner.Center.Y < (jiao ? 600f : 1100f))
+                {
+                    FailWipe($"Rare wing ascent too short: step={companionStep}, ascent={launch.Y - owner.Center.Y}");
+                    return;
+                }
+                Report($"Loopback rare wing input {role} step={companionStep} flight={flightLimit}");
+                companionStep++;
+                return;
             }
             else
             {
@@ -148,10 +179,21 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
         }
         if (local != null && ++companionPositionFrames == 120)
-            Report($"Loopback cloud jump ready {role} step={companionStep}");
+            Report($"Loopback {probe} ready {role} step={companionStep}");
         if (local == owner) return;
 
         float remoteY = owner.velocity.Y;
+        if (wings)
+        {
+            int expectedSlot = EquipLoader.GetEquipSlot(Mod, jiao ? nameof(ThunderMarshJiaoWing)
+                : nameof(MoonboneImmortalWingAccessory), EquipType.Wings);
+            if (launch.Y - owner.Center.Y >= (jiao ? 600f : 1100f) && remoteY < 0f && owner.wings == expectedSlot)
+            {
+                Report($"Loopback rare wing synchronized {role} step={companionStep} slot={expectedSlot}");
+                companionStep++;
+            }
+            return;
+        }
         if (owner.Center.Y < launch.Y - 8f && remoteY < -2f) cloudJumpRising = true;
         if (cloudJumpRising && remoteY > cloudJumpPreviousY + 0.1f && remoteY < 0f) cloudJumpSlowed = true;
         if (cloudJumpSlowed && remoteY < cloudJumpPreviousY - 2f && owner.Center.Y < launch.Y - 32f)

@@ -406,7 +406,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         Player local = server ? null : Main.LocalPlayer;
         if (companionStep >= CompanionCloudBottleJumpStep)
         {
-            CheckCompanionCloudBottleJump(owner, peer, local);
+            CheckCompanionAccessoryFlight(owner, peer, local);
             return;
         }
         if (companionStep >= CompanionCloudBottleStep)
