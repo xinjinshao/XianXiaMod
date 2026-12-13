@@ -241,7 +241,7 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
         int frame = petFrame++;
         if (frame is 4 or 64 or 124)
         {
-            if (player.itemAnimation <= 0 || player.HeldItem != (frame < 120 ? golem : tablet))
+            if ((player.itemAnimation > 0) == (frame == 64) || player.HeldItem != (frame < 120 ? golem : tablet))
                 return PetError($"use failed: slot={player.selectedItem}, animation={player.itemAnimation}, release={player.releaseUseItem}");
             Mod.Logger.Info($"XianXia pet use {frame}: animation={player.itemAnimation}");
         }

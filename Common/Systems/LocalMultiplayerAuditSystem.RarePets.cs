@@ -25,6 +25,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private Item rarePetOriginalItem;
     private Item rarePetItem;
     private int rarePetFrames;
+    private int rarePetGolemIdentity;
     private bool rarePetReconnectComplete;
 
     internal void SetRarePetInput(Player player)
@@ -111,9 +112,10 @@ public sealed partial class LocalMultiplayerAuditSystem
 
         bool usingPet = companionStep is RarePetSummon or RarePetRepeat or RarePetSwitch;
         if (local == owner && frame == 4 && usingPet
-            && (owner.itemAnimation <= 0 || owner.HeldItem != rarePetItem || rarePetItem.stack != 1))
+            && ((owner.itemAnimation > 0) == (companionStep == RarePetRepeat)
+                || owner.HeldItem != rarePetItem || rarePetItem.stack != 1))
         {
-            FailWipe($"Rare pet use did not start at step {companionStep}");
+            FailWipe($"Unexpected rare pet use animation or held item at step {companionStep}");
             return;
         }
         int golem = ModContent.ProjectileType<BlackFurnaceIronGolemPetProjectile>();
@@ -149,6 +151,11 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             found = pet;
+        }
+        if (companionStep == RarePetRepeat && found?.identity != rarePetGolemIdentity)
+        {
+            FailWipe($"The active golem was replaced or removed during repeat use on {role}");
+            return;
         }
         if (local != null && usingPet && found?.type == expected)
         {
@@ -190,6 +197,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"Incorrect pet buff or item stack after step {companionStep}");
             return;
         }
+        if (companionStep == RarePetSummon) rarePetGolemIdentity = found.identity;
         Report($"Loopback rare pets verified {role} step={companionStep}{RarePetPassSuffix}");
         companionStep++;
     }

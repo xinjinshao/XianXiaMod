@@ -5,6 +5,8 @@ namespace XianXia.Content.Items.HandGenerated;
 public class BlackFurnaceIronGolemPet : ModItem
 {
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 1;
+    // Reusing the active pet item would make the native item-use path retire its projectile.
+    public override bool CanUseItem(Player player) => !player.HasBuff(Item.buffType);
     public override void SetDefaults()
     {
         Item.DefaultToVanitypet(ModContent.ProjectileType<global::XianXia.Content.Projectiles.BlackFurnaceIronGolemPetProjectile>(), ModContent.BuffType<global::XianXia.Content.Buffs.BlackFurnaceIronGolemPetBuff>());

@@ -87,3 +87,17 @@ foreach (var entry in pets)
     Check(!pet.Projectile.active && pet.Projectile.frameCounter == 1, "Cancelled pets stop animating");
 }
 Console.WriteLine($"Boss pet animation: {assertions} assertions.");
+
+foreach (var entry in pets)
+{
+    Main.netMode = Terraria.ID.NetmodeID.SinglePlayer;
+    Main.myPlayer = 0;
+    var player = new Player { whoAmI = 0 };
+    entry.Item.SetDefaults();
+    Check(entry.Item.CanUseItem(player), "The pet can be summoned without its buff");
+    entry.Item.UseStyle(player, default);
+    Check(!entry.Item.CanUseItem(player), "The active pet cannot be replaced by reusing its summoning item");
+    player.Buff = false;
+    Check(entry.Item.CanUseItem(player), "The pet can be resummoned after dismissal");
+}
+Console.WriteLine($"Boss pet repeat-use guard: {assertions} assertions.");

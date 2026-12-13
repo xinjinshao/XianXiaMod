@@ -41,6 +41,7 @@ public partial class SummonAuditSystem {
                 actor.inventory[0] = item;
                 check(!item.consumable && item.buffType > 0 && item.shoot > 0 && Main.vanityPet[item.buffType],
                     "native boss pet item is reusable and points to a vanity buff and projectile");
+                check(item.ModItem.CanUseItem(actor), "native inactive boss pet item can be used");
                 item.ModItem.UseStyle(actor, Rectangle.Empty);
                 int index = actor.FindBuffIndex(item.buffType);
                 check(index >= 0, "native boss pet item use applies its registered buff");
@@ -52,7 +53,7 @@ public partial class SummonAuditSystem {
 
                 // The isolated buff hook runs without the normal player's projectile recount.
                 actor.ownedProjectileCounts[item.shoot] = pets.Length;
-                item.ModItem.UseStyle(actor, Rectangle.Empty);
+                check(!item.ModItem.CanUseItem(actor), "native repeated pet use leaves the existing summon alone");
                 buff.Update(actor, ref index);
                 check(Main.projectile.Count(p => p.active && !before.Contains(p)) == 1 && actor.inventory[0].stack == 1,
                     "native reusing the boss pet does not add another projectile or consume the item");
@@ -61,6 +62,7 @@ public partial class SummonAuditSystem {
                 pets[0].ModProjectile.AI();
                 check(!pets[0].active && !actor.HasBuff(item.buffType),
                     "native clearing the boss pet buff dismisses the spawned pet");
+                check(item.ModItem.CanUseItem(actor), "native dismissed boss pet can be summoned again");
             }
             foreach (var entry in entries) foreach (int netMode in new[] { NetmodeID.SinglePlayer,NetmodeID.Server }) foreach (int lifecycle in Enumerable.Range(0,6)) {
                 var p = Spawn(entry,netMode); var actor = Main.player[0]; var state = actor.GetModPlayer<XianXiaPlayer>(); var snapshot = state.CaptureSnapshot();
