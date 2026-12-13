@@ -90,6 +90,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private Item[] companionItems;
     private const int CompanionAccessorySlot = 3;
     private const int CompanionHotbarSlot = 7;
+    private const int CompanionSavedItemSlot = 40;
     private bool companionInput, companionInputApplied, companionManaChecked, companionDeniedMana, companionExpectManaDenial;
     private int companionManaBefore, companionManaCost, companionPreviousSelection;
     private int companionPreviousMana;
@@ -331,6 +332,16 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (target == null || (server ? target.life >= target.lifeMax : !companionHitObserved)
                 || furnace && !companionBurnObserved || movingTarget && !companionPatrolObserved) return;
+            if (local != null)
+            {
+                if (!ReferenceEquals(local.inventory[CompanionHotbarSlot], companionCraftedItem))
+                {
+                    FailWipe("the crafted spirit item changed before it could be kept for the save");
+                    return;
+                }
+                local.inventory[CompanionSavedItemSlot + kind] = companionCraftedItem;
+                local.inventory[CompanionHotbarSlot] = new Item();
+            }
             Report($"Loopback companion combat {role} step={companionStep} life={target.life} burn={companionBurnObserved} patrol={companionPatrolObserved}");
         }
         Report($"Loopback companions {role} step={companionStep} owner={ownerCount} peer={peerCount}");
@@ -434,6 +445,11 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private bool CraftCompanionItem(Player player, Item item)
     {
+        if (!player.inventory[CompanionSavedItemSlot + companionStep / 4].IsAir)
+        {
+            FailWipe("a reserved slot for the crafted spirit save is occupied");
+            return false;
+        }
         bool furnace = item.ModItem is FurnaceAshSpiritContract;
         player.AdjTiles();
         if (!player.adjTile[CompanionCraftingStation(item)] || furnace && !player.adjTile[TileID.WorkBenches])
@@ -838,6 +854,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (local != null && bothSummoned && !companionActionTaken && (companionStep == 31 || Main.myPlayer == 0))
         {
             if (local.itemAnimation != 0 || !pendant.ModItem.CanUseItem(local)) return;
+            if (companionStep == 34)
+            {
+                RememberCompanionInput(local);
+                companionCraftedItem = local.inventory[CompanionSavedItemSlot];
+                local.inventory[CompanionSavedItemSlot] = new Item();
+                local.inventory[CompanionHotbarSlot] = companionCraftedItem;
+            }
+            if (companionStep is 34 or 37) pendant = companionCraftedItem;
             QueueCompanionInput(local, pendant, 0);
             companionActionTaken = true;
             return;
@@ -858,6 +882,37 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (++companionStableFrames < 60) return;
 
+        if (local != null && companionStep is 31 or 33)
+        {
+            for (int i = 0; i < companionItems.Length; i++)
+            {
+                Item item = local.inventory[CompanionSavedItemSlot + i];
+                if (item.type == companionItems[i].type && item.stack == 1) continue;
+                FailWipe("the saved character does not carry all six crafted spirit items");
+                return;
+            }
+            if (companionStep == 31)
+            {
+                var file = Main.ActivePlayerFileData;
+                if (file.IsCloudSave || file.Player != local
+                    || Path.GetFullPath(file.Path) != Path.GetFullPath(Path.Combine(Main.SavePath, "Players", $"{role}.plr")))
+                {
+                    FailWipe("the companion audit cannot save outside its isolated character path");
+                    return;
+                }
+                var activeToken = local.inventory[CompanionHotbarSlot];
+                try
+                {
+                    local.inventory[CompanionHotbarSlot] = companionPreviousItem;
+                    Player.SavePlayer(file);
+                }
+                finally { local.inventory[CompanionHotbarSlot] = activeToken; }
+                Report($"Loopback crafted spirits saved {role} count={companionItems.Length}");
+            }
+            else if (Main.myPlayer == 0)
+                Report($"Loopback crafted spirits reloaded {role} count={companionItems.Length}");
+        }
+
         companionPeerIdentity = peerIdentity;
         string scenario = companionStep <= 34 ? "reconnect" : "respawn";
         Report($"Loopback spirit {scenario} {role} step={companionStep} owner={ownerCount} peer={peerCount}");
@@ -867,6 +922,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (companionStep != 38) return;
         if (local != null && companionPreviousItem != null)
         {
+            if (companionCraftedItem != null)
+                local.inventory[CompanionSavedItemSlot] = companionCraftedItem;
             local.inventory[CompanionHotbarSlot] = companionPreviousItem;
             local.selectedItem = companionPreviousSelection;
             local.statMana = companionPreviousMana;

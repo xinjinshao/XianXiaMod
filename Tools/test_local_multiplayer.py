@@ -1427,6 +1427,8 @@ def run(engine, dotnet, package, readers, world):
                 (root / name / "companion-31.enabled").touch()
             for name in roles:
                 wait_for(name, f"Loopback spirit reconnect {name} step=31 owner=1 peer=1")
+            for name in roles[1:]:
+                wait_for(name, f"Loopback crafted spirits saved {name} count=6")
             departing = clients.pop("Reader0")
             departing.kill()
             departing.wait(timeout=10)
@@ -1437,8 +1439,6 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(name, f"Loopback spirit reconnect {name} step=32 owner=0 peer=1")
             (root / "Reader0" / "companion-reconnect.enabled").touch()
             player = root / "Reader0" / "Players" / "Reader0.plr"
-            shutil.copy2(readers / "Reader0.plr", player)
-            shutil.copy2(readers / "Reader0.tplr", player.with_suffix(".tplr"))
             launch("Reader0", ["-join", "127.0.0.1", "-player", player], "Reader0-reconnect")
             wait_for("Reader0-reconnect", "Entering world with player: Reader0, IsCloud=False")
             for step, owner_count in ((33, 0), (34, 1)):
@@ -1447,6 +1447,7 @@ def run(engine, dotnet, package, readers, world):
                 for name in roles:
                     log_name = "Reader0-reconnect" if name == "Reader0" else name
                     wait_for(log_name, f"Loopback spirit reconnect {name} step={step} owner={owner_count} peer=1")
+            wait_for("Reader0-reconnect", "Loopback crafted spirits reloaded Reader0 count=6")
             for step, owner_count in ((35, 0), (36, 0), (37, 1)):
                 for name in roles:
                     (root / name / f"companion-{step}.enabled").touch()
