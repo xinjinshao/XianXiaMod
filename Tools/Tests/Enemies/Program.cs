@@ -512,6 +512,49 @@ Check(Projectile.Spawns == beforeSpawns + 2 && eclipse.NPC.localAI[1] == 135 && 
 for (int frame = 0; frame < 47; frame++) eclipse.PostAI();
 Check(eclipse.NPC.localAI[1] == 0 && eclipse.NPC.velocity.X == 6, "A fresh low-life retreat moves away from the replacement.");
 Main.player[1] = previousEclipseTarget;
+
+var aimedEclipse = new StarEclipsedCultivator();
+aimedEclipse.SetDefaults();
+aimedEclipse.NPC.life = aimedEclipse.NPC.lifeMax;
+Main.player[0].Center = aimedEclipse.NPC.Center + new Vector2(500, 0);
+int aimedShots = Projectile.Spawns;
+for (int frame = 0; frame < 105; frame++) aimedEclipse.PostAI();
+using var aimPacket = new MemoryStream();
+using (var aimWriter = new BinaryWriter(aimPacket, System.Text.Encoding.UTF8, true)) aimedEclipse.SendExtraAI(aimWriter);
+aimPacket.Position = 0;
+using (var aimReader = new BinaryReader(aimPacket, System.Text.Encoding.UTF8, true)) eclipseObserver.ReceiveExtraAI(aimReader);
+Main.netMode = NetmodeID.MultiplayerClient;
+Main.dedServ = false;
+eclipseObserver.PostAI();
+Check(Dust.LastPosition == eclipseObserver.NPC.Center + new Vector2(36, 0),
+    "The receiving client draws the warning in the server's locked direction.");
+
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+Main.player[0].Center = aimedEclipse.NPC.Center + new Vector2(0, 500);
+for (int frame = 0; frame < 29; frame++) aimedEclipse.PostAI();
+Check(Projectile.Spawns == aimedShots, "Changing position during the warning does not release an early shot.");
+aimedEclipse.PostAI();
+Check(Projectile.Spawns == aimedShots + 1 && Projectile.LastVelocity == new Vector2(7.5f, 0),
+    "The shot follows the warned direction after the target moves perpendicular to it.");
+for (int frame = 0; frame < 135; frame++) aimedEclipse.PostAI();
+Check(Projectile.Spawns == aimedShots + 2 && Projectile.LastVelocity == new Vector2(0, 7.5f),
+    "The next warning acquires the target's new direction.");
+
+using var malformedAim = new MemoryStream();
+using (var badWriter = new BinaryWriter(malformedAim, System.Text.Encoding.UTF8, true))
+{
+    badWriter.Write((byte)20);
+    badWriter.Write(float.NaN);
+    badWriter.Write(0f);
+}
+malformedAim.Position = 0;
+using (var badReader = new BinaryReader(malformedAim)) eclipseObserver.ReceiveExtraAI(badReader);
+Main.netMode = NetmodeID.MultiplayerClient;
+Main.dedServ = false;
+int dustBeforeMalformedAim = Dust.Calls;
+eclipseObserver.PostAI();
+Check(Dust.Calls == dustBeforeMalformedAim, "A non-finite synchronized warning direction does not create particles.");
 Console.WriteLine($"Enemy regression count: {checks} assertions.");
 
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var larva=new StarAbyssLarva();larva.SetDefaults();

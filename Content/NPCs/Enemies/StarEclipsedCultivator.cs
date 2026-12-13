@@ -23,6 +23,7 @@ public class StarEclipsedCultivator : ModNPC
     private const int WarningDuration = 30;
     private const float AttackRange = 720f;
     private int shotWarning;
+    private Vector2 shotDirection;
     private Player combatTarget;
     public override void SetStaticDefaults()
     {
@@ -137,13 +138,17 @@ public class StarEclipsedCultivator : ModNPC
         if (++NPC.localAI[0] < ShotInterval)
         {
             int remaining = ShotInterval - (int)NPC.localAI[0];
+            if (remaining <= WarningDuration && shotWarning == 0)
+                shotDirection = offset.SafeNormalize(Vector2.UnitY);
             SetShotWarning(remaining <= WarningDuration ? remaining : 0);
             DrawShotWarning();
             return;
         }
         NPC.localAI[0] = 0f;
+        Vector2 velocity = shotDirection * 7.5f;
+        bool warned = shotWarning > 0;
         SetShotWarning(0);
-        Vector2 velocity = offset.SafeNormalize(Vector2.UnitY) * 7.5f;
+        if (!warned) return;
         Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
             ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
             BaseDamage / 3, 1f);
@@ -153,20 +158,33 @@ public class StarEclipsedCultivator : ModNPC
     {
         if ((remaining > 0) != (shotWarning > 0)) NPC.netUpdate = true;
         shotWarning = remaining;
+        if (remaining == 0) shotDirection = Vector2.Zero;
     }
 
     private void DrawShotWarning()
     {
-        if (!Main.dedServ && shotWarning > 0 && shotWarning % 5 == 0)
-            Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Electric, 0, -1f);
+        if (Main.dedServ || shotWarning <= 0 || shotWarning % 5 != 0) return;
+        Vector2 start = NPC.Center + shotDirection * 36f;
+        Dust.NewDust(start, 6, 6, DustID.Electric, shotDirection.X * 2f, shotDirection.Y * 2f);
     }
 
-    public override void SendExtraAI(BinaryWriter writer) => writer.Write((byte)shotWarning);
+    public override void SendExtraAI(BinaryWriter writer)
+    {
+        writer.Write((byte)shotWarning);
+        if (shotWarning == 0) return;
+        writer.Write(shotDirection.X);
+        writer.Write(shotDirection.Y);
+    }
 
     public override void ReceiveExtraAI(BinaryReader reader)
     {
         byte remaining = reader.ReadByte();
-        if (remaining <= WarningDuration) shotWarning = remaining;
+        Vector2 direction = remaining == 0 ? Vector2.Zero : new Vector2(reader.ReadSingle(), reader.ReadSingle());
+        float lengthSquared = direction.LengthSquared();
+        if (remaining > WarningDuration || !float.IsFinite(lengthSquared) || lengthSquared < 0.99f || lengthSquared > 1.01f)
+            remaining = 0;
+        shotWarning = remaining;
+        shotDirection = remaining == 0 ? Vector2.Zero : direction;
     }
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot)

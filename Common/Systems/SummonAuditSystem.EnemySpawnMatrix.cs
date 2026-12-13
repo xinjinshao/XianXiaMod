@@ -210,6 +210,16 @@ public partial class SummonAuditSystem
                     check(npc.localAI[0] == 0f && npc.localAI[1] == 0f && npc.velocity == previousVelocity,
                         "native Star Eclipsed Cultivator cancels its shot and retreat outside engagement range");
                     npc.life = previousLife;
+                    var beforeShot = Main.projectile.Where(shot => shot.active).ToHashSet();
+                    left.Center = npc.Center - new Vector2(112f, 0f);
+                    for (int frame = 0; frame < 105; frame++) npc.ModNPC.PostAI();
+                    left.Center = npc.Center - new Vector2(0f, 112f);
+                    for (int frame = 0; frame < 30; frame++) npc.ModNPC.PostAI();
+                    Projectile[] shots = Main.projectile.Where(shot => shot.active && !beforeShot.Contains(shot)).ToArray();
+                    check(shots.Length == 1 && shots[0].velocity == new Vector2(-7.5f, 0f),
+                        "native Star Eclipsed Cultivator fires in the warned direction after perpendicular target movement");
+                    foreach (Projectile shot in shots) shot.active = false;
+                    npc.velocity = previousVelocity;
                     left.Bottom = new Vector2(centerX - 320, floorY);
                 }
             }
