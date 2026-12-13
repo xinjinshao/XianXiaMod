@@ -1,6 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
@@ -24,6 +27,7 @@ public sealed partial class ClientSaveAuditSystem
             .OrderBy(name => name, System.StringComparer.Ordinal).ToArray();
         const int y = 30;
         if (rewards.Length < 17) return DecorationFailure("missing registered monuments");
+        var monumentTextures = new HashSet<Texture2D>();
         for (int index = 0; index < rewards.Length; index++)
         {
             string name = rewards[index];
@@ -53,6 +57,9 @@ public sealed partial class ClientSaveAuditSystem
             }
             if (write) continue;
 
+            if (Mod.Find<ModItem>(name) is MasterBossMonument && !CheckMonumentTexture(name, type, monumentTextures))
+                return DecorationFailure(name + " missing an independent monument texture");
+
             var existing = Main.item.Where(drop => drop.active).ToHashSet();
             int hitX = x + index % 2, hitY = y - 2 + index % 6 / 2;
             WorldGen.KillTile(hitX, hitY);
@@ -66,6 +73,23 @@ public sealed partial class ClientSaveAuditSystem
             decorationDrops.Add(item, drops[0]);
         }
         if (!write) Mod.Logger.Info($"XianXia decorations restored and recovered once: {rewards.Length}");
+        return true;
+    }
+
+    private static bool CheckMonumentTexture(string name, int type, HashSet<Texture2D> distinctTextures)
+    {
+        Main.instance.LoadTiles(type);
+        Texture2D texture = TextureAssets.Tile[type].Value;
+        string path = $"XianXia/Content/Tiles/MasterRewards/{name}Tile";
+        if (texture.Width != 32 || texture.Height != 48 || !distinctTextures.Add(texture)
+            || !ReferenceEquals(texture, ModContent.Request<Texture2D>(path).Value)) return false;
+
+        var row = new Color[32 * 16];
+        for (int y = 0; y < 48; y += 16)
+        {
+            texture.GetData(0, new Rectangle(0, y, 32, 16), row, 0, row.Length);
+            if (!row.Any(pixel => pixel.A > 0)) return false;
+        }
         return true;
     }
 
