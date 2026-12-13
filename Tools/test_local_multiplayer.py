@@ -1022,6 +1022,8 @@ def run(engine, dotnet, package, readers, world):
             if os.environ.get("XIANXIA_TEST_HEAVEN_POPULATION") == "1":
                 selected_court = os.environ.get("XIANXIA_TEST_HEAVEN_COURT", "1")
                 (save / "heaven-population.enabled").write_text(selected_court, encoding="ascii")
+                if os.environ.get("XIANXIA_TEST_SHALLOW_POPULATION") == "1":
+                    (save / "shallow-population.enabled").touch()
                 if os.environ.get("XIANXIA_TEST_HEAVEN_HARVEST") == "1":
                     (save / "heaven-population-harvest.enabled").touch()
                 if os.environ.get("XIANXIA_TEST_HEAVEN_RECOVERY") == "1":
@@ -1495,12 +1497,20 @@ def run(engine, dotnet, package, readers, world):
             for role in roles[1:]:
                 wait_for(role, f"Loopback heaven population ready {role}")
             (root / "server" / "heaven-population-start.enabled").touch()
-            wait_for("server", "Loopback heaven population gated ticks=3600 ", timeout=140)
+            shallow = os.environ.get("XIANXIA_TEST_SHALLOW_POPULATION") == "1"
             recovery = os.environ.get("XIANXIA_TEST_HEAVEN_RECOVERY") == "1"
             harvest = os.environ.get("XIANXIA_TEST_HEAVEN_HARVEST") == "1"
-            phases = ["gated", "unlocked"]
-            wait_for("server", "Loopback heaven population unlocked ticks=" if recovery
-                     else "Loopback heaven population unlocked ticks=7200 ", timeout=240)
+            if shallow:
+                if recovery:
+                    raise ValueError("Spawn-cap recovery is reserved for the Heaven Court population audit")
+                wait_for("server", "Loopback shallow population preHardmode=True", timeout=10)
+                wait_for("server", "Loopback heaven population early ticks=7200 ", timeout=240)
+                phases = ["early"]
+            else:
+                wait_for("server", "Loopback heaven population gated ticks=3600 ", timeout=140)
+                wait_for("server", "Loopback heaven population unlocked ticks=" if recovery
+                         else "Loopback heaven population unlocked ticks=7200 ", timeout=240)
+                phases = ["gated", "unlocked"]
             if recovery:
                 phases.append("recovery")
                 wait_for("server", "Loopback heaven recovery cleared=", timeout=120)

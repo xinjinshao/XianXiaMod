@@ -23,9 +23,12 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool courtPopulationReady, courtPopulationStarted, courtPopulationUnlocked, courtPopulationDone;
     private bool courtHarvestEnabled, courtHarvestSampling;
     private bool courtRecoveryEnabled, courtRecoverySampling;
+    private bool shallowPopulation;
     private bool courtPreviousHardmode, courtPreviousPlantera, courtPreviousGolem;
-    private int courtPopulationTicks, courtCandidates, courtGuards, courtPuppets, courtPeak, courtPopulationSum;
-    private int courtHarvestInitial, courtGuardKills, courtPuppetKills, courtDecrees, courtJade, courtFragments;
+    private int courtPopulationTicks, courtCandidates, courtPeak, courtPopulationSum;
+    private int courtHarvestInitial, courtDecrees, courtJade, courtFragments;
+    private readonly int[] populationSightings = new int[3];
+    private readonly int[] populationKills = new int[3];
     private readonly HashSet<ModNPC> courtSeenEnemies = new();
 
     private void CheckHeavenCourtPopulation(bool server, Player owner, Player peer, Player local)
@@ -35,20 +38,31 @@ public sealed partial class LocalMultiplayerAuditSystem
         string location = Path.Combine(shared, "heaven-court-population.txt");
         if (courtPopulationFloor == null)
         {
+            shallowPopulation = File.Exists(Path.Combine(Main.SavePath, "shallow-population.enabled"));
             if (server)
             {
-                var courts = ModContent.GetInstance<FallenHeavenCourtSystem>().Connectors;
+                IEnumerable<Rectangle> sites = shallowPopulation
+                    ? ModContent.GetInstance<ShallowSpiritChamberSystem>().Spans.Keys
+                    : ModContent.GetInstance<FallenHeavenCourtSystem>().Connectors.Keys;
+                var courts = sites.OrderBy(site => site.X).ThenBy(site => site.Y).ToArray();
                 string selection = Path.Combine(Main.SavePath, "heaven-population.enabled");
                 string requested = File.ReadAllText(selection).Trim();
                 int courtNumber = 1;
                 if (requested.Length != 0 && !int.TryParse(requested, out courtNumber)
-                    || courtNumber < 1 || courtNumber > courts.Count)
+                    || courtNumber < 1 || courtNumber > courts.Length)
                 {
-                    FailWipe($"Requested connected heaven court is missing: requested={requested}, available={courts.Count}");
+                    FailWipe($"Requested connected {(shallowPopulation ? "shallow chamber" : "heaven court")} is missing: requested={requested}, available={courts.Length}");
                     return;
                 }
-                Rectangle area = courts.Keys.OrderBy(court => court.X).ThenBy(court => court.Y).ElementAt(courtNumber - 1);
-                courtPopulationFloor = new Point(area.Center.X + 4, area.Bottom - FallenHeavenCourtSystem.FloorDepth);
+                if (shallowPopulation && Main.hardMode)
+                {
+                    FailWipe("Early shallow population sampling requires a pre-Hardmode world");
+                    return;
+                }
+                Rectangle area = courts[courtNumber - 1];
+                courtPopulationFloor = shallowPopulation
+                    ? new Point(area.Center.X, area.Top + ShallowSpiritChamberSystem.FloorRow)
+                    : new Point(area.Center.X + 4, area.Bottom - FallenHeavenCourtSystem.FloorDepth);
                 Point point = courtPopulationFloor.Value;
                 File.WriteAllText(location + ".tmp", $"{point.X},{point.Y}");
                 File.Move(location + ".tmp", location, true);
@@ -57,16 +71,22 @@ public sealed partial class LocalMultiplayerAuditSystem
                 courtPreviousGolem = NPC.downedGolemBoss;
                 courtHarvestEnabled = File.Exists(Path.Combine(Main.SavePath, "heaven-population-harvest.enabled"));
                 courtRecoveryEnabled = File.Exists(Path.Combine(Main.SavePath, "heaven-population-recovery.enabled"));
-                Main.hardMode = NPC.downedPlantBoss = true;
-                NPC.downedGolemBoss = false;
+                courtPopulationUnlocked = shallowPopulation;
+                if (!shallowPopulation)
+                {
+                    Main.hardMode = NPC.downedPlantBoss = true;
+                    NPC.downedGolemBoss = false;
+                }
                 NetMessage.SendData(MessageID.WorldData);
                 SpiritTideEnemies.InspectSpawnCandidate = (info, _) =>
                 {
-                    if (courtPopulationStarted && !courtPopulationDone && info.Player.InModBiome<FallenHeavenPalaceBiome>())
+                    if (courtPopulationStarted && !courtPopulationDone && InPopulationBiome(info.Player))
                         courtCandidates++;
                 };
                 Report($"Loopback heaven population site court={courtNumber} x={point.X} y={point.Y} "
                     + $"size={Main.maxTilesX}x{Main.maxTilesY} difficulty={Main.GameMode} seed={Main.ActiveWorldFileData.SeedText}");
+                if (shallowPopulation)
+                    Report($"Loopback shallow population preHardmode={!Main.hardMode}");
             }
             else
             {
@@ -93,8 +113,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             if (!courtPopulationReady && Main.sectionManager.TileLoaded(column, floor.Y)
                 && Main.tile[column, floor.Y].HasTile
-                && Main.tile[column, floor.Y].TileType == ModContent.TileType<FallenHeavenJadeTile>()
-                && local.InModBiome<FallenHeavenPalaceBiome>())
+                && IsPopulationFloor(Main.tile[column, floor.Y].TileType) && InPopulationBiome(local))
             {
                 courtPopulationReady = true;
                 Report($"Loopback heaven population ready {role}");
@@ -103,7 +122,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 
         if (server && !courtPopulationDone
             && File.Exists(Path.Combine(Main.SavePath, "heaven-population-start.enabled"))
-            && owner.InModBiome<FallenHeavenPalaceBiome>() && peer.InModBiome<FallenHeavenPalaceBiome>())
+            && InPopulationBiome(owner) && InPopulationBiome(peer))
             SampleHeavenCourtPopulation(owner, peer);
 
         if (!File.Exists(Path.Combine(Main.SavePath, "heaven-population-finish.enabled"))) return;
@@ -133,14 +152,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         foreach (NPC npc in Main.ActiveNPCs)
         {
             ModNPC enemy = npc.ModNPC;
-            if (enemy is not (HeavenTabletGuard or CelestialPuppet)
+            int kind = PopulationEnemyKind(enemy);
+            if (kind < 0
                 || Math.Abs(npc.Center.X - floor.X * 16) > 100 * 16
                 || Math.Abs(npc.Center.Y - floor.Y * 16) > 60 * 16) continue;
             active++;
             harvestTarget ??= npc;
             if (!courtSeenEnemies.Add(enemy)) continue;
-            if (enemy is HeavenTabletGuard) courtGuards++;
-            else courtPuppets++;
+            populationSightings[kind]++;
         }
         if (!courtPopulationUnlocked && active != 0)
         {
@@ -158,14 +177,17 @@ public sealed partial class LocalMultiplayerAuditSystem
         int window = !courtPopulationUnlocked || courtRecoverySampling ? CourtBaselineTicks : CourtUnlockedTicks;
         if (++courtPopulationTicks < window && !clearCapacity) return;
         string phase = courtRecoverySampling ? "recovery"
-            : courtHarvestSampling ? "harvest" : courtPopulationUnlocked ? "unlocked" : "gated";
+            : courtHarvestSampling ? "harvest" : shallowPopulation ? "early" : courtPopulationUnlocked ? "unlocked" : "gated";
         ReportCourtSpawnPressure(phase);
         Report($"Loopback heaven population {phase} ticks={courtPopulationTicks} candidates={courtCandidates} "
-            + $"guards={courtGuards} puppets={courtPuppets} peak={courtPeak} npcTicks={courtPopulationSum}");
+            + $"{PopulationEnemyCounts(populationSightings)} peak={courtPeak} npcTicks={courtPopulationSum}");
         if (courtHarvestSampling)
         {
-            Report($"Loopback heaven yield initial={courtHarvestInitial} guardKills={courtGuardKills} puppetKills={courtPuppetKills} "
-                + $"decrees={courtDecrees} jade={courtJade} fragments={courtFragments}");
+            string counts = shallowPopulation ? PopulationEnemyCounts(populationKills)
+                : $"guardKills={populationKills[0]} puppetKills={populationKills[1]}";
+            string materials = shallowPopulation ? $"gel={courtDecrees} stones={courtJade}"
+                : $"decrees={courtDecrees} jade={courtJade} fragments={courtFragments}";
+            Report($"Loopback heaven yield initial={courtHarvestInitial} {counts} {materials}");
             courtPopulationDone = true;
             return;
         }
@@ -185,13 +207,13 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 ClearCourtBystanders(floor);
                 courtRecoverySampling = true;
-                courtPopulationTicks = courtCandidates = courtGuards = courtPuppets = courtPeak = courtPopulationSum = 0;
+                ResetPopulationWindow();
             }
             else if (courtHarvestEnabled)
             {
                 courtHarvestInitial = active;
                 courtHarvestSampling = true;
-                courtPopulationTicks = courtCandidates = courtGuards = courtPuppets = courtPeak = courtPopulationSum = 0;
+                ResetPopulationWindow();
             }
             else courtPopulationDone = true;
             return;
@@ -201,6 +223,26 @@ public sealed partial class LocalMultiplayerAuditSystem
         NPC.downedGolemBoss = true;
         NetMessage.SendData(MessageID.WorldData);
     }
+
+    private void ResetPopulationWindow()
+    {
+        courtPopulationTicks = courtCandidates = courtPeak = courtPopulationSum = 0;
+        Array.Clear(populationSightings);
+    }
+
+    private bool InPopulationBiome(Player player) => shallowPopulation
+        ? player.InModBiome<ShallowSpiritVeinsBiome>() : player.InModBiome<FallenHeavenPalaceBiome>();
+
+    private bool IsPopulationFloor(int type) => shallowPopulation
+        ? type == ModContent.TileType<SpiritMossTile>() || type == ModContent.TileType<SpiritOreTile>()
+        : type == ModContent.TileType<FallenHeavenJadeTile>();
+
+    private int PopulationEnemyKind(ModNPC enemy) => shallowPopulation
+        ? enemy switch { WanderingSpiritSlime => 0, ShatteredJadeWorm => 1, TalismanBat => 2, _ => -1 }
+        : enemy switch { HeavenTabletGuard => 0, CelestialPuppet => 1, _ => -1 };
+
+    private string PopulationEnemyCounts(int[] counts) => shallowPopulation
+        ? $"slimes={counts[0]} worms={counts[1]} bats={counts[2]}" : $"guards={counts[0]} puppets={counts[1]}";
 
     private void ClearCourtBystanders(Point floor)
     {
@@ -225,7 +267,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool HarvestCourtEnemy(NPC npc, Player owner)
     {
         var before = CountCourtMaterials();
-        bool guard = npc.ModNPC is HeavenTabletGuard;
+        int kind = PopulationEnemyKind(npc.ModNPC);
         npc.lastInteraction = owner.whoAmI;
         npc.playerInteraction[owner.whoAmI] = true;
         npc.StrikeNPC(new NPC.HitInfo { Damage = npc.life + 1, HitDirection = 1 });
@@ -233,26 +275,29 @@ public sealed partial class LocalMultiplayerAuditSystem
         int decrees = after.Decrees - before.Decrees;
         int jade = after.Jade - before.Jade;
         int fragments = after.Fragments - before.Fragments;
-        if (npc.active || decrees is < 0 or > 2 || jade is < 0 or > 2 || fragments is < 0 or > 2
-            || (guard ? fragments != 0 : decrees != 0))
+        bool invalidLoot = shallowPopulation
+            ? decrees < (kind == 0 ? 1 : 0) || decrees > (kind == 0 ? 3 : kind == 1 ? 1 : 2)
+                || jade < 0 || jade > (kind == 0 ? 1 : kind == 1 ? 2 : 0) || fragments != 0
+            : decrees is < 0 or > 2 || jade is < 0 or > 2 || fragments is < 0 or > 2
+                || (kind == 0 ? fragments != 0 : decrees != 0);
+        if (npc.active || invalidLoot)
         {
-            FailWipe($"Invalid native court harvest: guard={guard} active={npc.active} drops={decrees}/{jade}/{fragments}");
+            FailWipe($"Invalid native population harvest: kind={kind} active={npc.active} drops={decrees}/{jade}/{fragments}");
             return false;
         }
         NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
-        if (guard) courtGuardKills++;
-        else courtPuppetKills++;
+        populationKills[kind]++;
         courtDecrees += decrees;
         courtJade += jade;
         courtFragments += fragments;
         return true;
     }
 
-    private static (int Decrees, int Jade, int Fragments) CountCourtMaterials()
+    private (int Decrees, int Jade, int Fragments) CountCourtMaterials()
     {
-        int decree = ModContent.ItemType<BrokenDecreeItem>();
-        int jade = ModContent.ItemType<BrokenHeavenJade>();
-        int fragment = ModContent.ItemType<HeavenDaoFragment>();
+        int decree = shallowPopulation ? ModContent.ItemType<SpiritGel>() : ModContent.ItemType<BrokenDecreeItem>();
+        int jade = shallowPopulation ? ModContent.ItemType<LowGradeSpiritStone>() : ModContent.ItemType<BrokenHeavenJade>();
+        int fragment = shallowPopulation ? -1 : ModContent.ItemType<HeavenDaoFragment>();
         int decrees = 0, jades = 0, fragments = 0;
         foreach (Item item in Main.ActiveItems)
         {

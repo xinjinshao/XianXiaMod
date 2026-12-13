@@ -3,7 +3,6 @@ using System.IO;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
-using XianXia.Content.Biomes;
 
 namespace XianXia.Common.Systems;
 
@@ -36,7 +35,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private bool IsCourtSpawnPlayer(Player player) =>
         role == "server" && companionStep == HeavenCourtPopulationStep && courtPopulationStarted && !courtPopulationDone
-        && player.whoAmI is 0 or 1 && player.InModBiome<FallenHeavenPalaceBiome>();
+        && player.whoAmI is 0 or 1 && InPopulationBiome(player);
 
     internal void RecordCourtSpawnPressure(Player player, int spawnRate, int maxSpawns)
     {
