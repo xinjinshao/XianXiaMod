@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Content.Biomes;
+using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles.Construction;
 
@@ -18,6 +19,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private uint tabletSpawnStart, tabletSpawnLastPool;
     private int tabletSpawnCandidates;
     private int tabletSpawnPoolCalls;
+    private int tabletLootCycle, tabletLootStable;
+    private bool tabletLootDefeated, tabletLootReported;
 
     private void CheckTabletGuardSpawn(bool server, Player owner, Player peer, Player local)
     {
@@ -65,7 +68,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                 + $"biomeTiles={FallenHeavenPalaceBiome.CountNearbyTiles(owner)}/{FallenHeavenPalaceBiome.CountNearbyTiles(peer)} "
                 + $"town={owner.townNPCs}/{peer.townNPCs}");
         bool guardActive = NPC.AnyNPCs(type);
-        if (server && !guardActive && !tabletSpawnSeen && Main.GameUpdateCount - tabletSpawnLastPool >= 1200)
+        bool awaitingLoot = TabletLootMarker("defeat");
+        if (server && !guardActive && (!tabletSpawnSeen || awaitingLoot)
+            && Main.GameUpdateCount - tabletSpawnLastPool >= 1200)
         {
             // Reopen candidate slots when other monsters fill the disposable field.
             ClearTabletSpawnArea(x, y);
@@ -96,6 +101,15 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Report($"Loopback tablet spawn sample candidates={tabletSpawnCandidates} elapsedTicks={Main.GameUpdateCount - tabletSpawnStart}");
             Report($"Loopback tablet spawn natural {role}");
         }
+        if (server && !awaitingLoot && Main.GameUpdateCount % 60 == 0)
+        {
+            // Readers must see the guard before the driver starts the fatal strike.
+            foreach (NPC npc in Main.ActiveNPCs)
+                if (npc.type == type)
+                    NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
+        }
+        if (awaitingLoot)
+            CheckTabletGuardLoot(server, owner, type);
         if (!File.Exists(Path.Combine(Main.SavePath, "tablet-guard-spawn-cleanup.enabled"))) return;
         if (server)
         {
@@ -118,6 +132,94 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         Report($"Loopback tablet spawn cleaned {role}");
         role = null;
+    }
+
+    private bool TabletLootMarker(string action) =>
+        File.Exists(Path.Combine(Main.SavePath, $"tablet-loot-{tabletLootCycle}-{action}.enabled"));
+
+    private void CheckTabletGuardLoot(bool server, Player owner, int guardType)
+    {
+        int decree = ModContent.ItemType<BrokenDecreeItem>();
+        int jade = ModContent.ItemType<BrokenHeavenJade>();
+        if (server && !tabletLootDefeated)
+        {
+            foreach (NPC npc in Main.ActiveNPCs)
+            {
+                if (npc.type != guardType) continue;
+                if (CountTabletLoot(decree) != 0 || CountTabletLoot(jade) != 0)
+                {
+                    FailWipe("Tablet Guard loot fixture contains drops before the strike");
+                    return;
+                }
+                int damage = npc.life + 1;
+                npc.lastInteraction = owner.whoAmI;
+                npc.playerInteraction[owner.whoAmI] = true;
+                npc.StrikeNPC(new NPC.HitInfo { Damage = damage, HitDirection = 1 });
+                if (npc.active)
+                {
+                    FailWipe("Tablet Guard survived the fatal fixture strike");
+                    return;
+                }
+                int decreeAfter = CountTabletLoot(decree), jadeAfter = CountTabletLoot(jade);
+                npc.StrikeNPC(new NPC.HitInfo { Damage = damage, HitDirection = 1 });
+                if (decreeAfter != CountTabletLoot(decree) || jadeAfter != CountTabletLoot(jade))
+                {
+                    FailWipe("Repeating the fatal Tablet Guard strike changed the drops");
+                    return;
+                }
+                NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
+                tabletLootDefeated = true;
+                break;
+            }
+            if (!tabletLootDefeated) return;
+        }
+
+        if (!tabletLootReported)
+        {
+            int decreeStack = CountTabletLoot(decree), jadeStack = CountTabletLoot(jade);
+            if (decreeStack < 0 || jadeStack < 0)
+            {
+                FailWipe("Tablet Guard material has an invalid stack or appears more than once");
+                return;
+            }
+            if (!server)
+            {
+                bool matches = TabletLootMarker($"expect-{decreeStack}-{jadeStack}");
+                tabletLootStable = matches ? tabletLootStable + 1 : 0;
+                if (tabletLootStable < 30) return;
+            }
+            Report($"Loopback tablet loot {role} cycle={tabletLootCycle} decree={decreeStack} jade={jadeStack}");
+            tabletLootReported = true;
+        }
+        if (!TabletLootMarker("clear")) return;
+        if (server)
+        {
+            foreach (Item item in Main.ActiveItems)
+            {
+                if (item.type != decree && item.type != jade) continue;
+                int slot = item.whoAmI;
+                item.TurnToAir();
+                NetMessage.SendData(MessageID.SyncItem, number: slot);
+            }
+        }
+        else if (CountTabletLoot(decree) != 0 || CountTabletLoot(jade) != 0)
+            return;
+        Report($"Loopback tablet loot cleared {role} cycle={tabletLootCycle}");
+        tabletLootCycle++;
+        tabletLootStable = 0;
+        tabletLootDefeated = tabletLootReported = false;
+    }
+
+    private static int CountTabletLoot(int type)
+    {
+        int stack = 0;
+        foreach (Item item in Main.ActiveItems)
+        {
+            if (item.type != type) continue;
+            if (stack != 0 || item.stack is < 1 or > 2) return -1;
+            stack = item.stack;
+        }
+        return stack;
     }
 
     private static void ClearTabletSpawnArea(int x, int y)

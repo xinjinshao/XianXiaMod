@@ -1477,6 +1477,27 @@ def run(engine, dotnet, package, readers, world):
             wait_for("server", "Loopback tablet spawn gated candidates=", timeout=150)
             for role in roles:
                 wait_for(role, f"Loopback tablet spawn natural {role}", timeout=200)
+            if os.environ.get("XIANXIA_TEST_TABLET_GUARD_LOOT") == "1":
+                found = set()
+                for cycle in range(16):
+                    for role in roles:
+                        (root / role / f"tablet-loot-{cycle}-defeat.enabled").touch()
+                    prefix = f"Loopback tablet loot server cycle={cycle}"
+                    wait_for("server", prefix, timeout=180)
+                    server_log = (root / "server.log").read_text(encoding="utf8", errors="replace")
+                    decree, jade = re.search(re.escape(prefix) + r" decree=([0-2]) jade=([0-2])", server_log).groups()
+                    for role in roles[1:]:
+                        (root / role / f"tablet-loot-{cycle}-expect-{decree}-{jade}.enabled").touch()
+                        wait_for(role, f"Loopback tablet loot {role} cycle={cycle} decree={decree} jade={jade}")
+                    found.update(material for material, count in (("decree", decree), ("jade", jade)) if count != "0")
+                    for role in roles:
+                        (root / role / f"tablet-loot-{cycle}-clear.enabled").touch()
+                        wait_for(role, f"Loopback tablet loot cleared {role} cycle={cycle}")
+                    if len(found) == 2:
+                        break
+                else:
+                    raise RuntimeError("Did not observe both Tablet Guard materials within 16 natural kills")
+                print(f"Verified both Tablet Guard drops across {cycle + 1} natural kills", flush=True)
             for role in reversed(roles):
                 (root / role / "tablet-guard-spawn-cleanup.enabled").touch()
                 wait_for(role, f"Loopback tablet spawn cleaned {role}")
