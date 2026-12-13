@@ -1399,11 +1399,16 @@ def run(engine, dotnet, package, readers, world):
                 for role in roles:
                     wait_for(role, f"Loopback moonbone warning {role} left step={step}")
                     wait_for(role, f"Loopback moonbone {outcome} {role} target=")
+                if outcome == "wall":
+                    (root / "server" / "moonbone-remove-wall.enabled").touch()
+                    for role in roles:
+                        wait_for(role, f"Loopback moonbone rebuilt warning {role}")
+                        wait_for(role, f"Loopback moonbone recovered hit {role} target=")
                 for role in roles:
                     (root / role / f"companion-{step + 1}.enabled").touch()
                 for role in roles:
                     wait_for(role, f"Loopback moonbone cleanup {role} step={step + 1}")
-            print("Verified live Moonbone Cultivator dodge, hit, and wall cancellation", flush=True)
+            print("Verified live Moonbone Cultivator dodge, hit, wall cancellation, and fresh windup", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_LARVA_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")

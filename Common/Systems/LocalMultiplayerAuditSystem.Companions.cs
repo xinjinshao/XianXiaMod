@@ -151,7 +151,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool companionLarvaLeapt, companionLarvaSlowSeen;
     private bool companionMoonboneBolt, companionMoonboneDash, companionMoonbonePastLane, companionMoonboneClean;
     private bool companionMoonboneWallPlaced, companionMoonboneCancelled;
-    private int companionMoonboneWarningFrames;
+    private bool companionMoonboneBlockedVerified, companionMoonboneFreshWarning;
+    private int companionMoonboneWarningFrames, companionMoonboneRebuildFrames;
     private int companionLarvaPostLeapFrames;
     private const int CompanionCultivatorDodgeStep = 52;
     private const int CompanionCultivatorCoverStep = 54;
@@ -1556,7 +1557,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (moonbone)
             {
-                if (moonboneWall)
+                if (moonboneWall && !companionMoonboneBlockedVerified)
                 {
                     companionMoonboneWarningFrames++;
                     if (local == null && companionMoonboneWarningFrames == 7)
@@ -1586,9 +1587,43 @@ public sealed partial class LocalMultiplayerAuditSystem
                         return;
                     }
                     if (!companionMoonboneCancelled || !wallPresent || companionMoonboneWarningFrames < 40) return;
+                    companionMoonboneBlockedVerified = true;
                     Report($"Loopback moonbone wall {role} target={owner.statLife} debuff=False observer={peer.statLife}");
-                    companionStep++;
                     return;
+                }
+                if (moonboneWall)
+                {
+                    if (WorldGen.SolidTile(wallX, CompanionWallY))
+                    {
+                        if (local == null && File.Exists(Path.Combine(Main.SavePath, "moonbone-remove-wall.enabled")))
+                        {
+                            for (int y = wallY; y < wallY + 4; y++) Main.tile[wallX, y].ClearEverything();
+                            NetMessage.SendTileSquare(-1, wallX, wallY, 1, 4);
+                            companionMoonboneWallPlaced = false;
+                        }
+                        return;
+                    }
+                    companionMoonboneRebuildFrames++;
+                    if (!companionMoonboneFreshWarning)
+                    {
+                        using var phase = new MemoryStream();
+                        using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) npc.ModNPC.SendExtraAI(writer);
+                        phase.Position = 0;
+                        using var reader = new BinaryReader(phase);
+                        byte remaining = reader.ReadByte();
+                        if (remaining > 0)
+                        {
+                            Vector2 direction = new(reader.ReadSingle(), reader.ReadSingle());
+                            if (Vector2.DistanceSquared(direction, -Vector2.UnitX) > 0.0025f
+                                || (local == null && (companionMoonboneRebuildFrames != 45 || remaining != 25)))
+                            {
+                                FailWipe($"unexpected rebuilt Moonbone warning: frame={companionMoonboneRebuildFrames}, remaining={remaining}, aim={direction}");
+                                return;
+                            }
+                            companionMoonboneFreshWarning = true;
+                            Report($"Loopback moonbone rebuilt warning {role}");
+                        }
+                    }
                 }
                 companionMoonboneDash |= Vector2.DistanceSquared(npc.velocity, new Vector2(-12f, 0f)) < 0.36f;
                 foreach (Projectile bolt in Main.ActiveProjectiles)
@@ -1601,15 +1636,23 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 bool hurt = owner.statLife < CompanionCultivatorLife;
                 bool debuffed = owner.HasBuff(disorder);
-                if (peer.statLife < CompanionCultivatorLife || peer.HasBuff(disorder) || (!moonboneHit && (hurt || debuffed)))
+                bool expectHit = moonboneHit || moonboneWall;
+                if (moonboneWall && (companionMoonboneDash || companionMoonboneBolt || hurt || debuffed)
+                    && (!companionMoonboneFreshWarning || (local == null && companionMoonboneRebuildFrames < 70)))
+                {
+                    FailWipe("the Moonbone combo resumed before completing a new windup");
+                    return;
+                }
+                if (peer.statLife < CompanionCultivatorLife || peer.HasBuff(disorder) || (!expectHit && (hurt || debuffed)))
                 {
                     FailWipe($"unexpected Moonbone attack victim: target={owner.statLife}, observer={peer.statLife}");
                     return;
                 }
                 if (!companionMoonboneDash || !companionMoonboneBolt
                     || Vector2.DistanceSquared(owner.Center, target) > 16f * 16f
-                    || !(moonboneHit ? hurt && debuffed : companionMoonbonePastLane)) return;
-                Report($"Loopback moonbone {(moonboneHit ? "hit" : "dodge")} {role} target={owner.statLife} debuff={debuffed} observer={peer.statLife}");
+                    || !(expectHit ? hurt && debuffed : companionMoonbonePastLane)) return;
+                string outcome = moonboneWall ? "recovered hit" : moonboneHit ? "hit" : "dodge";
+                Report($"Loopback moonbone {outcome} {role} target={owner.statLife} debuff={debuffed} observer={peer.statLife}");
                 companionStep++;
                 return;
             }
