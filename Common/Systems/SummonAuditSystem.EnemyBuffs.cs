@@ -1350,7 +1350,7 @@ public partial class SummonAuditSystem
                 }
                 return;
             }
-            if (enemy.ModNPC is TalismanBat)
+            if (enemy.ModNPC is TalismanBat bat)
             {
                 int seed = Enumerable.Range(0, 100).First(candidate => new UnifiedRandom(candidate).NextFloat() < 0.15f);
                 UnifiedRandom previousRandom = Main.rand;
@@ -1358,21 +1358,45 @@ public partial class SummonAuditSystem
                 {
                     PlaceWall();
                     Main.rand = new UnifiedRandom(seed);
-                    enemy.localAI[0] = windup - 1;
                     for (int frame = 0; frame < windup; frame++) enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == 0 && NewBolts().Length == 0
                         && Main.rand.Next() == new UnifiedRandom(seed).Next(),
-                        "native wall cancels a prepared bat shot before consuming a chance roll");
+                        "native wall prevents a bat from charging or consuming a chance roll");
+                    RestoreWall();
+
+                    Main.rand = new UnifiedRandom(seed);
+                    for (int frame = 0; frame < windup - 25; frame++) bat.PostAI();
+                    using var warning = new MemoryStream();
+                    using var writer = new BinaryWriter(warning);
+                    using var reader = new BinaryReader(warning);
+                    bat.SendExtraAI(writer);
+                    warning.Position = 0;
+                    check(reader.ReadByte() == 25 && reader.ReadSingle() > 0,
+                        "native bat publishes a 25-frame warning toward the visible target");
+                    PlaceWall();
+                    bat.PostAI();
+                    warning.Position = 0;
+                    bat.SendExtraAI(writer);
+                    warning.Position = 0;
+                    check(reader.ReadByte() == 0 && enemy.localAI[0] == 0 && NewBolts().Length == 0,
+                        "native wall cancels an active bat warning");
                     RestoreWall();
 
                     Main.rand = new UnifiedRandom(seed);
                     for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == windup - 1 && NewBolts().Length == 0,
                         "native bat waits the full window after sight returns");
-                    enemy.ModNPC.PostAI();
+                    Vector2 originalCenter = actor.Center;
+                    try
+                    {
+                        actor.Center = enemy.Center - new Vector2(160, 0);
+                        enemy.ModNPC.PostAI();
+                    }
+                    finally { actor.Center = originalCenter; }
                     Projectile[] batBolts = NewBolts();
                     check(enemy.localAI[0] == 0 && batBolts.Length == 1 && batBolts[0].hostile && batBolts[0].velocity.X > 0,
-                        "native bat with a successful roll fires a hostile spirit bolt on frame 120");
+                        "native bat fires a hostile spirit bolt along its warning on frame 120 after the target crosses");
+                    Main.rand = new UnifiedRandom(seed);
                     for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                     int targetSlot = enemy.target;
                     var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };

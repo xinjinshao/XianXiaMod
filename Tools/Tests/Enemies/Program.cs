@@ -1093,28 +1093,51 @@ for (int frame = 0; frame < 120; frame++) bat.PostAI();
 Check(Main.rand.Calls == 0 && Projectile.Spawns == projectiles && bat.NPC.localAI[0] == 0,
     "Walls cancel a prepared bat shot before its chance roll and prevent hidden charging.");
 Collision.LineBlocked = false;
-for (int frame = 0; frame < 119; frame++) bat.PostAI();
-Check(Main.rand.Calls == 0 && bat.NPC.localAI[0] == 119, "The bat waits a full interval after sight returns.");
+Main.player[0].Center = bat.NPC.Center + Vector2.UnitX * 100;
+for (int frame = 0; frame < 94; frame++) bat.PostAI();
+Check(Main.rand.Calls == 0, "The bat does not roll before the warning tick.");
+bat.PostAI();
+using var batWarning = new MemoryStream();
+using var batWriter = new BinaryWriter(batWarning);
+bat.SendExtraAI(batWriter);
+batWarning.Position = 0;
+var batReplica = new TalismanBat();
+batReplica.ReceiveExtraAI(new BinaryReader(batWarning));
+Main.netMode = NetmodeID.MultiplayerClient;
+Main.dedServ = false;
+int batDust = Dust.Calls;
+batReplica.PostAI();
+Check(Dust.Calls == batDust + 1 && Dust.LastPosition == batReplica.NPC.Center + Vector2.UnitX * 32,
+    "The client shows the synchronized direction immediately.");
+for (int frame = 0; frame < 30; frame++) batReplica.PostAI();
+Check(Dust.Calls == batDust + 5 && Main.rand.Calls == 1 && Projectile.Spawns == projectiles,
+    "The client expires the warning without rolling or launching.");
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
 bat.NPC.GetGlobalNPC<SpiritTideEnemies>().CanAttack = false;
 for (int tick = 0; tick < 121; tick++) bat.PostAI();
-Check(bat.NPC.localAI[0] == 0 && Main.rand.Calls == 0 && Projectile.Spawns == projectiles, "Tide pause cancels a prepared bolt before RNG.");
+batWarning.Position = 0;
+bat.SendExtraAI(batWriter);
+Check(bat.NPC.localAI[0] == 0 && Main.rand.Calls == 1 && Projectile.Spawns == projectiles
+    && batWarning.GetBuffer()[0] == 0, "Tide pause cancels and clears an active warning.");
 bat.NPC.GetGlobalNPC<SpiritTideEnemies>().CanAttack = true;
-for (int tick = 0; tick < 119; tick++) bat.PostAI();
-Check(bat.NPC.localAI[0] == 119 && Main.rand.Calls == 0, "Resumed bat requires a fresh windup.");
 Main.rand.Value = 0.15f;
-bat.PostAI();
-Check(Main.rand.Calls == 1 && bat.NPC.localAI[0] == 0 && Projectile.Spawns == projectiles,
+for (int tick = 0; tick < 120; tick++) bat.PostAI();
+Check(Main.rand.Calls == 2 && bat.NPC.localAI[0] == 0 && Projectile.Spawns == projectiles,
     "The exact 15 percent boundary fails and resets the complete window.");
-for (int frame = 0; frame < 119; frame++) bat.PostAI();
-Check(Main.rand.Calls == 1, "Failed chance cannot reroll each following frame.");
 Main.rand.Value = 0.1f;
+for (int frame = 0; frame < 95; frame++) bat.PostAI();
+Main.player[0].Center = bat.NPC.Center - Vector2.UnitX * 100;
+for (int frame = 95; frame < 119; frame++) bat.PostAI();
+Check(Main.rand.Calls == 3 && Projectile.Spawns == projectiles, "Successful chance rolls once and waits through frame 119.");
 bat.PostAI();
-Check(Main.rand.Calls == 2 && Projectile.Spawns == projectiles + 1, "Successful next window shoots once.");
+Check(Main.rand.Calls == 3 && Projectile.Spawns == projectiles + 1 && Projectile.LastVelocity == Vector2.UnitX * 5,
+    "Frame 120 fires once along the warned direction after the target crosses.");
 Check(Projectile.LastDamage == 4 && bat.NPC.damage == 39, "TalismanBat keeps baseline launch damage when contact damage is scaled.");
 Main.netMode = NetmodeID.MultiplayerClient;
 bat.NPC.localAI[0] = 119;
 bat.PostAI();
-Check(Main.rand.Calls == 2 && bat.NPC.localAI[0] == 119, "Client never rolls or shoots.");
+Check(Main.rand.Calls == 3 && bat.NPC.localAI[0] == 119, "Client never advances the authority's attack timer.");
 Main.netMode = NetmodeID.Server;
 Main.player[0].dead = true;
 bat.PostAI();
