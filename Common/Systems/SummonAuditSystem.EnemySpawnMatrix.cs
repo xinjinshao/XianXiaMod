@@ -458,6 +458,17 @@ public partial class SummonAuditSystem
                 check(received.type == bolt.type && received.velocity == new Vector2(-7.5f, 0f)
                     && received.ModProjectile.CanDamage() == true,
                     $"official projectile synchronization carries a live bolt on the warned trajectory for peer {peer}");
+                Player previousPlayer = Main.player[peer];
+                try
+                {
+                    var local = new Player { active = true, whoAmI = peer };
+                    Main.player[peer] = local;
+                    AuditDecodedProjectileDamage(check, received, local, expectDamage: false,
+                        targetCenter: received.Center + new Vector2(0f, -112f), description: "Star Eclipsed Cultivator bolt");
+                    AuditDecodedProjectileDamage(check, received, local, expectDamage: true,
+                        description: "Star Eclipsed Cultivator bolt", debuffTicks: 60);
+                }
+                finally { Main.player[peer] = previousPlayer; }
 
                 Decode(clearedWarning[peer], MessageID.SyncNPC);
                 using var cleared = ReadWarning(Main.npc[slot]);

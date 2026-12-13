@@ -116,7 +116,7 @@ public partial class SummonAuditSystem
                     check(rangedReplica.ModProjectile.CanDamage() == false, "decoded heart projectile waits harmlessly for its NPC source");
                     Decode(live[peer]);NPC npc=Main.npc[slot];int cooldown=0;
                     check(rangedReplica.ModProjectile.CanDamage() == false, "decoded heart projectile waits harmlessly for its trial epoch");
-                    AuditDecodedHeartProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: false);
+                    AuditDecodedProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: false);
                     check(npc.active&&!NPCLoader.CanHitPlayer(npc,receiver,ref cooldown)&&!NPCLoader.PreAI(npc)&&npc.active,"official live heart receiver waits harmlessly for matching trial epoch without despawning");
                     if (peer == 0)
                         AuditHeartDemonContactHealthLoss(check, npc, receiver, observer, NetmodeID.MultiplayerClient, expectCasterDamage: false);
@@ -135,7 +135,7 @@ public partial class SummonAuditSystem
                     receiver.Center = rangedReplica.Center;
                     check(rangedReplica.ModProjectile.CanDamage() == true && rangedReplica.ModProjectile.CanHitPlayer(receiver)
                         && !rangedReplica.ModProjectile.CanHitPlayer(observer), "decoded ranged attack can only hit the caster after both source records arrive");
-                    AuditDecodedHeartProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: peer == 0);
+                    AuditDecodedProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: peer == 0);
                     if (peer == 0 && invalid == 0)
                         AuditDecodedHeartProjectileWall(check, rangedReplica, receiver);
                     Decode(rangedCancellation[peer], MessageID.SyncProjectile);
@@ -151,7 +151,7 @@ public partial class SummonAuditSystem
                     rangedReplica.ModProjectile.AI();
                     check(rangedReplica.timeLeft == 3 && rangedReplica.velocity == Vector2.Zero,
                         "decoded cancelled heart projectile keeps its remaining stationary fade after stale updates");
-                    AuditDecodedHeartProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: false);
+                    AuditDecodedProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: false);
                     AuditHeartProjectileFade(check, rangedReplica);
                     // Use a fresh replica for the independent NPC and epoch invalidation checks.
                     Decode(ranged[peer], MessageID.SyncProjectile);
@@ -174,7 +174,7 @@ public partial class SummonAuditSystem
                     }
                     Decode(cancelled[peer]);Decode(cancelled[peer]);
                     check(rangedReplica.ModProjectile.CanDamage() == false, "decoded heart projectile cannot damage after its NPC is removed");
-                    AuditDecodedHeartProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: false);
+                    AuditDecodedProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: false);
                     rangedReplica.active = false;
                     check(!Main.npc[slot].active&&replica.tribulationTimer==120,"official owner and observer decode removal idempotently even before local trial timer ends");
                 }
@@ -214,9 +214,9 @@ public partial class SummonAuditSystem
             attack.Center = new Vector2(wallX * 16 - 1, WallY * 16 + 8);
             Vector2 target = attack.Center + new Vector2(18, 0);
             foreach (Tile tile in tiles) tile.HasTile = false;
-            AuditDecodedHeartProjectileDamage(check, attack, caster, expectDamage: true, targetCenter: target);
+            AuditDecodedProjectileDamage(check, attack, caster, expectDamage: true, targetCenter: target);
             foreach (Tile tile in tiles) tile.WallType = WallID.Stone;
-            AuditDecodedHeartProjectileDamage(check, attack, caster, expectDamage: true, targetCenter: target);
+            AuditDecodedProjectileDamage(check, attack, caster, expectDamage: true, targetCenter: target);
             foreach (Tile tile in tiles)
             {
                 tile.HasTile = true;
@@ -225,11 +225,11 @@ public partial class SummonAuditSystem
                 tile.Slope = SlopeType.Solid;
                 tile.IsHalfBlock = false;
             }
-            AuditDecodedHeartProjectileDamage(check, attack, caster, expectDamage: false, targetCenter: target);
+            AuditDecodedProjectileDamage(check, attack, caster, expectDamage: false, targetCenter: target);
             foreach (Tile tile in tiles) tile.IsActuated = true;
-            AuditDecodedHeartProjectileDamage(check, attack, caster, expectDamage: true, targetCenter: target);
+            AuditDecodedProjectileDamage(check, attack, caster, expectDamage: true, targetCenter: target);
             foreach (Tile tile in tiles) tile.IsActuated = false;
-            AuditDecodedHeartProjectileDamage(check, attack, caster, expectDamage: false, targetCenter: target);
+            AuditDecodedProjectileDamage(check, attack, caster, expectDamage: false, targetCenter: target);
         }
         finally
         {
@@ -242,8 +242,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditDecodedHeartProjectileDamage(Action<bool, string> check, Projectile attack, Player local, bool expectDamage,
-        Vector2? targetCenter = null)
+    private static void AuditDecodedProjectileDamage(Action<bool, string> check, Projectile attack, Player local, bool expectDamage,
+        Vector2? targetCenter = null, string description = "heart projectile", int? debuffTicks = null)
     {
         var engine = (Main.combatText, Netplay.Connection, attack.penetrate);
         var before = (local.Center, local.velocity, local.statLife, local.statLifeMax2, local.statDefense,
@@ -265,9 +265,12 @@ public partial class SummonAuditSystem
             int debuff = ModContent.BuffType<Content.Buffs.SpiritualPressureDisorderBuff>();
             attack.Damage();
             check(expectDamage ? local.statLife < 10000 : local.statLife == 10000,
-                $"decoded heart projectile produces expected local health change (peer {local.whoAmI}, damaging {expectDamage})");
+                $"decoded {description} produces expected local health change (peer {local.whoAmI}, damaging {expectDamage})");
             check(local.HasBuff(debuff) == expectDamage,
-                $"decoded heart projectile applies pressure debuff only on its expected local hit (peer {local.whoAmI}, damaging {expectDamage})");
+                $"decoded {description} applies pressure debuff only on its expected local hit (peer {local.whoAmI}, damaging {expectDamage})");
+            if (debuffTicks is int ticks && expectDamage)
+                check(local.buffTime[local.FindBuffIndex(debuff)] == ticks,
+                    $"decoded {description} applies {ticks} frames of pressure disorder to peer {local.whoAmI}");
         }
         finally
         {
