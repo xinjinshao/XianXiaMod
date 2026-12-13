@@ -105,6 +105,10 @@ public partial class HerbGardenVineSpirit
         writer.Write(parentSlot);
         writer.Write(parentSession);
         writer.Write(remaining);
+        writer.Write((byte)shotWarning);
+        if (shotWarning == 0) return;
+        writer.Write(shotDirection.X);
+        writer.Write(shotDirection.Y);
     }
 
     public override void ReceiveExtraAI(BinaryReader reader)
@@ -114,10 +118,17 @@ public partial class HerbGardenVineSpirit
         short slot = reader.ReadInt16();
         long session = reader.ReadInt64();
         short lifetime = reader.ReadInt16();
+        int warning = reader.ReadByte();
+        Vector2 direction = warning == 0 ? Vector2.Zero : new Vector2(reader.ReadSingle(), reader.ReadSingle());
+        float lengthSquared = direction.LengthSquared();
+        if (warning > WarningDuration || !float.IsFinite(lengthSquared) || lengthSquared < 0.99f || lengthSquared > 1.01f)
+            warning = 0;
         if (vineSummon && (!bound || (parentSlot >= 0 && slot != parentSlot)
             || (parentSession > 0 && session != parentSession))) {
             rejectedBinding = true;
             remaining = 0;
+            shotWarning = 0;
+            shotDirection = Vector2.Zero;
             return;
         }
         short receivedLifetime = lifetime >= 0 && lifetime <= MaximumSummonLifetime ? lifetime : (short)0;
@@ -127,6 +138,8 @@ public partial class HerbGardenVineSpirit
         vineSummon = bound;
         parentSlot = slot >= 0 && slot < Main.maxNPCs ? slot : (short)-1;
         parentSession = session > 0 ? session : 0;
+        shotWarning = rejectedBinding ? 0 : warning;
+        shotDirection = shotWarning == 0 ? Vector2.Zero : direction;
 
     }
 }

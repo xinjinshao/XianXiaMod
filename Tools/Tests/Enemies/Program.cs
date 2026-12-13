@@ -191,11 +191,16 @@ Collision.LineBlocked = false;
 for (int frame = 0; frame < 129; frame++) vine.PostAI();
 Check(vine.NPC.localAI[1] == 129 && Projectile.Spawns == vineBolts, "The vine must rebuild the full windup after sight returns.");
 Main.netMode = NetmodeID.MultiplayerClient;
-vine.PostAI();
-Check(vine.NPC.localAI[1] == 129 && Projectile.Spawns == vineBolts, "Replica does not advance the vine attack timer.");
+var vineReplica = new HerbGardenVineSpirit();
+vineReplica.SetDefaults();
+vineReplica.NPC.localAI[1] = 129;
+vineReplica.PostAI();
+Check(vineReplica.NPC.localAI[1] == 129 && Projectile.Spawns == vineBolts, "Replica does not advance the vine attack timer.");
 Main.netMode = NetmodeID.Server;
+Main.player[0].Center = new(-200, 0);
 vine.PostAI();
-Check(vine.NPC.localAI[1] == 0 && Projectile.Spawns == vineBolts + 1, "A visible target in range receives the scheduled vine shot.");
+Check(vine.NPC.localAI[1] == 0 && Projectile.Spawns == vineBolts + 1
+    && Projectile.LastVelocity == Vector2.UnitX * 6, "The vine fires in the warned direction after its target crosses.");
 Check(Projectile.LastDamage == 8 && vine.NPC.damage == 72, "HerbGardenVineSpirit keeps baseline launch damage when contact damage is scaled.");
 Player previousVineTarget = Main.player[1];
 Main.player[1] = new Player { whoAmI = 1, Center = new(-200, 0) };
@@ -210,6 +215,19 @@ for (int frame = 0; frame < 128; frame++) vine.PostAI();
 Check(vine.NPC.localAI[1] == 129 && Projectile.Spawns == vineBolts + 1, "Vine waits the full windup against the replacement.");
 vine.PostAI();
 Check(Projectile.Spawns == vineBolts + 2, "Vine fires after preparing a fresh shot against the replacement.");
+for (int frame = 0; frame < 129; frame++) vine.PostAI();
+Main.player[1].Center = new(-160, 0);
+vine.PostAI();
+Check(Projectile.Spawns == vineBolts + 2 && vine.NPC.localAI[1] == 104,
+    "The exact inner boundary cancels a prepared shot.");
+Main.player[1].Center = new(-480, 0);
+vine.PostAI();
+Check(Projectile.Spawns == vineBolts + 2 && vine.NPC.localAI[1] == 104,
+    "The exact outer boundary does not start a warning.");
+Main.player[1].Center = new(-200, 0);
+for (int frame = 0; frame < 25; frame++) vine.PostAI();
+Check(Projectile.Spawns == vineBolts + 2 && vine.NPC.localAI[1] == 129,
+    "Re-entering range requires the full warning before a shot.");
 Main.player[1] = previousVineTarget;
 vine.NPC.localAI[1] = 129;
 Main.player[0].dead = Main.player[1].dead = true;

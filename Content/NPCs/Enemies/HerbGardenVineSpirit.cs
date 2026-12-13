@@ -18,7 +18,11 @@ public partial class HerbGardenVineSpirit : ModNPC
 
 {
     private const int BaseDamage = 24;
+    private const int ShotInterval = 130;
+    private const int WarningDuration = 25;
     private Player shotTarget;
+    private int shotWarning;
+    private Vector2 shotDirection;
 
     public override void SetStaticDefaults()
     {
@@ -87,8 +91,7 @@ public partial class HerbGardenVineSpirit : ModNPC
         if (!NPC.active || !SynchronizeSummonTarget()) return;
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
         {
-            NPC.localAI[1] = 0f;
-            shotTarget = null;
+            if (Main.netMode != NetmodeID.MultiplayerClient) ResetShot(null);
             return;
         }
         float distance = Vector2.Distance(NPC.Center, target.Center);
@@ -105,26 +108,64 @@ public partial class HerbGardenVineSpirit : ModNPC
                 for (int i = 0; i < 6; i++)
                     Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Grass, 0f, -0.6f);
         }
-        if (Main.netMode == NetmodeID.MultiplayerClient) return;
-        if (!Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
+        if (Main.netMode == NetmodeID.MultiplayerClient)
         {
-            NPC.localAI[1] = 0f;
-            shotTarget = null;
+            DrawShotWarning();
+            if (shotWarning > 0) shotWarning--;
             return;
         }
-        if (!ReferenceEquals(shotTarget, target))
+        if (!Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
-            shotTarget = target;
-            NPC.localAI[1] = 0f;
+            ResetShot(null);
+            return;
         }
-        if (++NPC.localAI[1] >= 130f && distance > 160f && distance < 480f)
+        if (!ReferenceEquals(shotTarget, target)) ResetShot(target);
+
+        const int warningStart = ShotInterval - WarningDuration;
+        int elapsed = (int)++NPC.localAI[1];
+        if (elapsed >= warningStart && !(distance > 160f && distance < 480f))
         {
-            NPC.localAI[1] = 0f;
-            Vector2 velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 6f;
-            Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
-                ModContent.ProjectileType<global::XianXia.Content.Projectiles.EnemySpiritBoltProjectile>(),
-                BaseDamage / 3, 0.8f);
+            ResetShot(target);
+            NPC.localAI[1] = warningStart - 1;
+            return;
         }
+        if (elapsed == warningStart)
+        {
+            shotDirection = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY);
+            NPC.netUpdate = true;
+        }
+        if (elapsed < ShotInterval)
+        {
+            if (elapsed >= warningStart) shotWarning = ShotInterval - elapsed;
+            DrawShotWarning();
+            return;
+        }
+        if (shotWarning == 0)
+        {
+            ResetShot(target);
+            return;
+        }
+        Vector2 velocity = shotDirection * 6f;
+        ResetShot(target);
+        Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
+            ModContent.ProjectileType<global::XianXia.Content.Projectiles.EnemySpiritBoltProjectile>(),
+            BaseDamage / 3, 0.8f);
+    }
+
+    private void ResetShot(Player target)
+    {
+        NPC.localAI[1] = 0f;
+        shotTarget = target;
+        if (shotWarning > 0) NPC.netUpdate = true;
+        shotWarning = 0;
+        shotDirection = Vector2.Zero;
+    }
+
+    private void DrawShotWarning()
+    {
+        if (Main.dedServ || shotWarning <= 0 || shotWarning % 5 != 0) return;
+        Dust.NewDust(NPC.Center + shotDirection * 36f, 4, 4, DustID.Grass,
+            shotDirection.X * 2f, shotDirection.Y * 2f);
     }
 
     public override void ModifyNPCLoot(NPCLoot npcLoot)

@@ -80,7 +80,29 @@ for(int length=0;length<8;length++){var before=Save(remoteSword);try{Read(remote
 GreenwoodMedicineKingEcho VineParent(){var boss=new GreenwoodMedicineKingEcho();boss.NPC=new(){active=true,life=100,whoAmI=3,target=0,ModNPC=boss};Main.npc[3]=boss.NPC;return boss;}
 HerbGardenVineSpirit VineChild(GreenwoodMedicineKingEcho boss){var child=new HerbGardenVineSpirit();child.NPC=new(){active=true,life=70,whoAmI=4,ModNPC=child};child.OnSpawn(new EntitySource_Parent(boss.NPC));return child;}
 foreach(int mode in new[]{0,1,2})foreach(int reason in new[]{0,1,2,3,4,5}){Reset();var boss=VineParent();var child=VineChild(boss);Main.netMode=mode;if(reason==0)boss.NPC.active=false;else if(reason==1)Main.player[0].dead=true;else if(reason==2)boss.NPC.target=255;else if(reason==3)child.NPC.Center=new(4001,0);else if(reason==4)child.NPC.velocity=new(float.NaN,0);else{Main.netMode=0;VineParent();Main.netMode=mode;}int cooldown=0;Check(!child.CanHitPlayer(Main.player[0],ref cooldown),"invalid vine source contact blocked");Check(!child.PreAI()&&child.NPC.velocity==Microsoft.Xna.Framework.Vector2.Zero,"invalid vine source freezes");Check(child.NPC.active==(mode==1),"only authority clears vine summons");Check(NetMessage.Calls==(mode==2?1:0),"vine cleanup dedicated broadcast");}
-Reset();var vineOwner=VineParent();var vineChild=VineChild(vineOwner);for(int tick=0;tick<899;tick++)Check(vineChild.PreAI(),"vine summon lives before nine hundred ticks");Check(!vineChild.PreAI()&&!vineChild.NPC.active&&vineChild.NPC.damage==0,"vine expires without death rewards");Reset();vineOwner=VineParent();vineChild=VineChild(vineOwner);var vineWire=Save(vineChild);Check(vineWire.Length==13&&Save(vineOwner).Length==8,"vine source fixed wire layouts");for(int length=0;length<13;length++){try{Read(vineChild,vineWire[..length]);throw new Exception("truncated vine source accepted");}catch(EndOfStreamException){}Check(Save(vineChild).SequenceEqual(vineWire),"vine truncated source read atomic");}Main.netMode=1;for(int tick=0;tick<1000;tick++)vineChild.PreAI();Check(Save(vineChild).SequenceEqual(vineWire),"vine client never ages summon");Reset();var naturalVine=new HerbGardenVineSpirit();naturalVine.OnSpawn(new NaturalSource());Check(naturalVine.PreAI(),"natural vine spirit lifecycle unchanged");
+Reset();var vineOwner=VineParent();var vineChild=VineChild(vineOwner);for(int tick=0;tick<899;tick++)Check(vineChild.PreAI(),"vine summon lives before nine hundred ticks");Check(!vineChild.PreAI()&&!vineChild.NPC.active&&vineChild.NPC.damage==0,"vine expires without death rewards");Reset();vineOwner=VineParent();vineChild=VineChild(vineOwner);var vineWire=Save(vineChild);Check(vineWire.Length==14&&Save(vineOwner).Length==8,"vine source fixed wire layouts");for(int length=0;length<vineWire.Length;length++){try{Read(vineChild,vineWire[..length]);throw new Exception("truncated vine source accepted");}catch(EndOfStreamException){}Check(Save(vineChild).SequenceEqual(vineWire),"vine truncated source read atomic");}Main.netMode=1;for(int tick=0;tick<1000;tick++)vineChild.PreAI();Check(Save(vineChild).SequenceEqual(vineWire),"vine client never ages summon");Reset();var naturalVine=new HerbGardenVineSpirit();naturalVine.OnSpawn(new NaturalSource());Check(naturalVine.PreAI(),"natural vine spirit lifecycle unchanged");
+
+using (var packet = new MemoryStream())
+{
+ using var writer = new BinaryWriter(packet);
+ byte[] idle = Save(naturalVine);
+ writer.Write(idle, 0, idle.Length - 1);
+ writer.Write((byte)25);
+ writer.Write(1f);
+ writer.Write(0f);
+ byte[] warning = packet.ToArray();
+ for (int length = idle.Length; length < warning.Length; length++)
+ {
+  try { Read(naturalVine, warning[..length]); throw new Exception("truncated vine warning accepted"); }
+  catch (EndOfStreamException) { }
+  Check(Save(naturalVine).SequenceEqual(idle), "Truncated warning leaves the vine snapshot intact");
+ }
+ Read(naturalVine, warning);
+ Check(Save(naturalVine).SequenceEqual(warning), "Valid vine warning round-trips with the binding");
+ BitConverter.GetBytes(float.NaN).CopyTo(warning, idle.Length);
+ Read(naturalVine, warning);
+ Check(Save(naturalVine).SequenceEqual(idle), "Non-finite warning clears without changing source binding");
+}
 
 foreach(int mode in new[]{0,1,2}) {
  Reset();Main.player[1].active=true;var boss=VineParent();var child=VineChild(boss);boss.NPC.target=1;Main.netMode=mode;int cooldown=0;

@@ -191,11 +191,11 @@ public partial class SummonAuditSystem : ModSystem
                 using var stream = new MemoryStream();
                 using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
                     child.ModNPC.SendExtraAI(writer);
-                Check(stream.Length == 13, "child binding packet length");
+                Check(stream.Length == 14, "child binding packet includes inactive shot warning");
                 stream.Position = 0;
                 using var reader = new BinaryReader(stream);
                 Check(reader.ReadBoolean() && reader.ReadInt16() == parentIndex
-                    && reader.ReadInt64() == session && reader.ReadInt16() == 900,
+                    && reader.ReadInt64() == session && reader.ReadInt16() == 900 && reader.ReadByte() == 0,
                     "NewNPC OnSpawn captured parent session");
                 Check(child.ModNPC.PreAI(), "bound child accepts living source");
             }
@@ -1032,7 +1032,8 @@ public partial class SummonAuditSystem : ModSystem
             foreach(var pair in bindingPairs)foreach(int switchKind in new[]{0,1,2}) {
                 int bindingParentSlot=NPC.NewNPC(new EntitySource_Misc("XianXiaAllSummonBindingAudit"),x,y+48,pair.Item1);Check(bindingParentSlot>=0&&bindingParentSlot<Main.maxNPCs,"registered companion binding parent created");NPC bindingParent=Main.npc[bindingParentSlot];owned.Add(bindingParent);bindingParent.target=0;
                 int bindingChildSlot=NPC.NewNPC(bindingParent.GetSource_FromAI(),x+64,y+48,pair.Item2,ai0:bindingParentSlot);Check(bindingChildSlot>=0&&bindingChildSlot<Main.maxNPCs,"registered companion binding child created");NPC bindingChild=Main.npc[bindingChildSlot];owned.Add(bindingChild);bindingChild.target=0;
-                byte[] birthBindingWire;using(var bindStream=new MemoryStream()){bindingChild.ModNPC.SendExtraAI(new BinaryWriter(bindStream));birthBindingWire=bindStream.ToArray();}Check(birthBindingWire.Length==13+pair.Item3&&bindingChild.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered companion native source and wire size valid");
+                int expectedLength = 13 + pair.Item3 + (bindingChild.ModNPC is HerbGardenVineSpirit ? 1 : 0);
+                byte[] birthBindingWire;using(var bindStream=new MemoryStream()){bindingChild.ModNPC.SendExtraAI(new BinaryWriter(bindStream));birthBindingWire=bindStream.ToArray();}Check(birthBindingWire.Length==expectedLength&&bindingChild.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered companion native source and wire size valid");
                 var agedBindingWire=(byte[])birthBindingWire.Clone();BitConverter.GetBytes((short)200).CopyTo(agedBindingWire,pair.Item3+11);bindingChild.ModNPC.ReceiveExtraAI(new BinaryReader(new MemoryStream(agedBindingWire)));bindingChild.ModNPC.ReceiveExtraAI(new BinaryReader(new MemoryStream(birthBindingWire)));using(var ageStream=new MemoryStream()){bindingChild.ModNPC.SendExtraAI(new BinaryWriter(ageStream));Check(BitConverter.ToInt16(ageStream.ToArray(),pair.Item3+11)==200,"registered all companion types reject old lifetime extension");}
                 var switchedBinding=(byte[])birthBindingWire.Clone();if(switchKind==0)switchedBinding[pair.Item3]=0;else if(switchKind==1)BitConverter.GetBytes((short)((bindingParentSlot+1)%Main.maxNPCs)).CopyTo(switchedBinding,pair.Item3+1);else BitConverter.GetBytes(BitConverter.ToInt64(birthBindingWire,pair.Item3+3)+1).CopyTo(switchedBinding,pair.Item3+3);
                 bindingChild.ModNPC.ReceiveExtraAI(new BinaryReader(new MemoryStream(switchedBinding)));Check(!bindingChild.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered all companion types immediately reject source identity switch");bindingChild.ModNPC.ReceiveExtraAI(new BinaryReader(new MemoryStream(birthBindingWire)));Check(!bindingChild.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered all companion types cannot reactivate rejected identity");

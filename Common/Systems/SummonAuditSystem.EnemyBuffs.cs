@@ -1300,7 +1300,7 @@ public partial class SummonAuditSystem
                 }
                 return;
             }
-            if (enemy.ModNPC is HerbGardenVineSpirit)
+            if (enemy.ModNPC is HerbGardenVineSpirit vine)
             {
                 actor.Center = enemy.Center + new Vector2(200, 0);
                 try
@@ -1320,10 +1320,19 @@ public partial class SummonAuditSystem
                 for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                 check(enemy.localAI[1] == windup - 1 && NewBolts().Length == 0,
                     "native vine rebuilds its full windup after the wall is removed");
+                using var warning = new MemoryStream();
+                using var writer = new BinaryWriter(warning);
+                vine.SendExtraAI(writer);
+                warning.Position = 13;
+                using var reader = new BinaryReader(warning);
+                check(reader.ReadByte() == 1 && reader.ReadSingle() > 0,
+                    "native vine sends a rightward warning through the final windup frame");
+                actor.Center = enemy.Center - new Vector2(200, 0);
                 enemy.ModNPC.PostAI();
                 Projectile[] vineBolts = NewBolts();
                 check(enemy.localAI[1] == 0 && vineBolts.Length == 1 && vineBolts[0].hostile && vineBolts[0].velocity.X > 0,
-                    "native vine fires one hostile spirit bolt at the visible player on frame 130");
+                    "native vine fires along the warning on frame 130 after the target crosses");
+                actor.Center = enemy.Center + new Vector2(200, 0);
                 for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                 int targetSlot = enemy.target;
                 var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };

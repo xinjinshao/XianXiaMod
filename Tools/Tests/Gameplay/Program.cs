@@ -1220,10 +1220,10 @@ try {
  nativeVineBindingType.GetProperty("Entity",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).SetValue(nativeVineBinding,nativeVineBindingNpc);
  byte[] VineBindingWire(){using var stream=new MemoryStream();using var writer=new BinaryWriter(stream);nativeVineBindingType.GetMethod("SendExtraAI").Invoke(nativeVineBinding,new object[]{writer});return stream.ToArray();}
  Check((int)nativeVineBindingType.GetField("MaximumSummonLifetime").GetRawConstantValue()==900,"Compiled summon lifetime 900 ticks");
- Check(VineBindingWire().Length==13,"Compiled summon extra-AI fixed thirteen bytes");
+ Check(VineBindingWire().Length==14,"Compiled vine extra-AI includes the inactive shot warning");
  Check((bool)nativeVineBindingType.GetMethod("PreAI").Invoke(nativeVineBinding,null),"Compiled natural vine spirit has no boss binding");
  using(var payload=new MemoryStream()){
-  using(var writer=new BinaryWriter(payload,System.Text.Encoding.UTF8,true)){writer.Write(true);writer.Write((short)-1);writer.Write(123L);writer.Write((short)900);}
+  using(var writer=new BinaryWriter(payload,System.Text.Encoding.UTF8,true)){writer.Write(true);writer.Write((short)-1);writer.Write(123L);writer.Write((short)900);writer.Write((byte)25);writer.Write(1f);writer.Write(0f);}
   var bytes=payload.ToArray();
   for(int length=0;length<bytes.Length;length++){
    var before=VineBindingWire();using var truncated=new MemoryStream(bytes[..length]);
