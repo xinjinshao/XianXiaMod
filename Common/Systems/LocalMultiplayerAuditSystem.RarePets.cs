@@ -3,6 +3,9 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Microsoft.Xna.Framework.Graphics;
+using Terraria.GameContent;
+using XianXia.Common.Projectiles;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Projectiles;
 
@@ -19,6 +22,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int rarePetOriginalSelection;
     private Item rarePetOriginalItem;
     private Item rarePetItem;
+    private int rarePetFrames;
 
     internal void SetRarePetInput(Player player)
     {
@@ -36,6 +40,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (companionStep % 2 != 0)
         {
             companionPositionFrames = 0;
+            rarePetFrames = 0;
             Report($"Loopback rare pets ready {role} step={companionStep}");
             if (companionStep > RarePetDismiss)
             {
@@ -121,7 +126,29 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             found = pet;
         }
-        if (frame < 40 || (found?.type ?? 0) != expected) return;
+        if (local != null && usingPet && found?.type == expected)
+        {
+            const int frames = OwnerBoundVanityPet.AnimationFrames;
+            if (found.frame < 0 || found.frame >= frames)
+            {
+                FailWipe($"Invalid rare pet animation frame on {role}: {found.frame}");
+                return;
+            }
+            if (rarePetFrames == 0)
+            {
+                Main.instance.LoadProjectile(expected);
+                Texture2D texture = TextureAssets.Projectile[expected].Value;
+                string path = "XianXia/Content/Projectiles/" + found.ModProjectile.Name;
+                if (Main.projFrames[expected] != frames || !CheckVanityFrameSheet(texture, path, 32, 32, frames, animated: true))
+                {
+                    FailWipe($"Invalid rare pet animation texture on {role}: {path}");
+                    return;
+                }
+            }
+            rarePetFrames |= 1 << found.frame;
+        }
+        if (frame < 40 || (found?.type ?? 0) != expected
+            || local != null && usingPet && rarePetFrames != (1 << OwnerBoundVanityPet.AnimationFrames) - 1) return;
         if (local == owner && rarePetItem != null
             && (owner.HasBuff(rarePetItem.buffType) != usingPet || rarePetItem.stack != 1))
         {

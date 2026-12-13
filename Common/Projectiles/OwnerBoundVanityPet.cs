@@ -6,6 +6,8 @@ using Terraria.ID;
 using Terraria.ModLoader;
 namespace XianXia.Common.Projectiles;
 public abstract class OwnerBoundVanityPet : ModProjectile {
+    internal const int AnimationFrames = 4;
+    internal const int TicksPerFrame = 8;
     protected abstract int PetBuff { get; }
     private ArtifactProjectileOwnerBinding ownerBinding;
     private bool cancelled;
@@ -22,7 +24,11 @@ public abstract class OwnerBoundVanityPet : ModProjectile {
     private bool ValidSlot => Main.player != null && Projectile.owner >= 0 && Projectile.owner < Main.maxPlayers && Projectile.owner < Main.player.Length;
     private bool ValidGeometry => Projectile.width == 24 && Projectile.height == 24 && Projectile.timeLeft > 0 && Projectile.timeLeft <= 180
         && Finite(Projectile.Center) && Finite(Projectile.velocity) && float.IsFinite(Projectile.rotation);
-    public override void SetStaticDefaults() => Main.projPet[Type] = true;
+    public override void SetStaticDefaults()
+    {
+        Main.projPet[Type] = true;
+        Main.projFrames[Type] = AnimationFrames;
+    }
     public override void SetDefaults() {
         Projectile.width = Projectile.height = 24; Projectile.friendly = true; Projectile.hostile = false; Projectile.penetrate = -1;
         Projectile.timeLeft = 180; Projectile.tileCollide = false; Projectile.ignoreWater = true; Projectile.netImportant = true;
@@ -68,5 +74,10 @@ public abstract class OwnerBoundVanityPet : ModProjectile {
             Projectile.velocity = (Projectile.velocity * 11 + desired) / 12;
         }
         Projectile.spriteDirection = owner.direction;
+        if (++Projectile.frameCounter >= TicksPerFrame)
+        {
+            Projectile.frameCounter = 0;
+            Projectile.frame = (Projectile.frame + 1) % AnimationFrames;
+        }
     }
 }

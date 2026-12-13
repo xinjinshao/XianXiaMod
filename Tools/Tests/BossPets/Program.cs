@@ -64,3 +64,26 @@ foreach (var entry in pets)
         "A later sync packet cannot bind the pet to the next owner session");
 }
 Console.WriteLine($"Boss pet server receive: {assertions} assertions.");
+
+foreach (var entry in pets)
+{
+    Main.netMode = Terraria.ID.NetmodeID.SinglePlayer;
+    Main.myPlayer = 0;
+    var owner = new Player { whoAmI = 0, Buff = true };
+    Main.player[0] = owner;
+    ModProjectile pet = entry.Pet is SmallTabletPetProjectile ? new SmallTabletPetProjectile() : new BlackFurnaceIronGolemPetProjectile();
+    pet.SetStaticDefaults();
+    pet.SetDefaults();
+    pet.Projectile.owner = 0;
+    pet.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());
+    Check(Main.projFrames[pet.Type] == 4, "Both pets register a four-frame sprite sheet");
+    for (int tick = 1; tick <= 33; tick++)
+    {
+        pet.AI();
+        Check(pet.Projectile.frame == tick / 8 % 4, $"Pet animation frame at tick {tick}");
+    }
+    owner.Buff = false;
+    pet.AI();
+    Check(!pet.Projectile.active && pet.Projectile.frameCounter == 1, "Cancelled pets stop animating");
+}
+Console.WriteLine($"Boss pet animation: {assertions} assertions.");

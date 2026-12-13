@@ -18,6 +18,7 @@ namespace Terraria {
   public static int myPlayer=0,netMode,maxPlayers=2,maxNPCs=4,maxProjectiles=8;
   public static bool dedServ,hardMode; public static RandomStub rand=new();
   public static bool[] projPet=new bool[16],buffNoSave=new bool[16],buffNoTimeDisplay=new bool[16],vanityPet=new bool[16];
+  public static int[] projFrames=new int[16];
   public static Player[] player=new Player[2]; public static Player LocalPlayer => player[myPlayer];
   public static NPC[] npc=Enumerable.Range(0,4).Select(_=>new NPC()).ToArray();
   public static Projectile[] projectile=Enumerable.Range(0,8).Select(_=>new Projectile()).ToArray();
@@ -49,6 +50,7 @@ namespace Terraria {
  }
  public class Projectile {
   public int owner,type,width,height,penetrate,timeLeft,localNPCHitCooldown,originalDamage,damage,spriteDirection;
+  public int frame,frameCounter;
   public bool active,friendly,hostile,hide,minion,tileCollide,ignoreWater,usesLocalNPCImmunity,netUpdate,netImportant;
   public float minionSlots,rotation; public float[] ai=new float[2]; public object GetSource_FromAI()=>null;
   public object DamageType;
