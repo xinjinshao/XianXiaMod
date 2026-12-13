@@ -291,6 +291,48 @@ public partial class SummonAuditSystem
         finally { (soul.NPC.Center, target.Center) = original; }
     }
 
+    private static void AuditSummonedPuppetWarning(Action<bool, string> check, CelestialPuppet puppet,
+        Player target, List<Projectile> ownedProjectiles)
+    {
+        NPC npc = puppet.NPC;
+        var original = (npc.Center, npc.velocity, target.Center);
+        var existing = Main.projectile.Where(p => p.active).ToHashSet();
+        Projectile[] NewBolts() => Main.projectile.Where(p => p.active && !existing.Contains(p)
+            && p.ModProjectile is BossSpiritBoltProjectile).ToArray();
+        try
+        {
+            npc.Center = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);
+            npc.velocity = Vector2.Zero;
+            target.Center = npc.Center + Vector2.UnitX * 200f;
+            for (int tick = 0; tick < 100; tick++) puppet.PostAI();
+            int cooldown = -1;
+            using var snapshot = new MemoryStream();
+            puppet.SendExtraAI(new BinaryWriter(snapshot));
+            snapshot.Position = 13;
+            using var reader = new BinaryReader(snapshot);
+            check(reader.ReadByte() == 30 && reader.ReadSingle() > 0f
+                && !puppet.CanHitPlayer(target, ref cooldown), "summoned puppet syncs its opening warning and blocks contact");
+            target.Center = npc.Center - Vector2.UnitX * 200f;
+            for (int tick = 100; tick < 129; tick++) puppet.PostAI();
+            check(npc.velocity == Vector2.Zero && !puppet.CanHitPlayer(target, ref cooldown),
+                "summoned puppet cannot rush or deal contact damage on its last warning tick");
+            puppet.PostAI();
+            check(npc.velocity.X == 7f && puppet.CanHitPlayer(target, ref cooldown),
+                "summoned puppet releases toward its original aim and restores contact");
+            npc.velocity = Vector2.Zero;
+            for (int tick = 0; tick < 100; tick++) puppet.PostAI();
+            target.Center = npc.Center + Vector2.UnitX * 200f;
+            for (int tick = 100; tick < 129; tick++) puppet.PostAI();
+            check(NewBolts().Length == 0, "summoned puppet cannot fire early in its jump-shot warning");
+            puppet.PostAI();
+            Projectile[] bolts = NewBolts();
+            ownedProjectiles.AddRange(bolts);
+            check(bolts.Length == 1 && bolts[0].velocity.X < -6.9f && npc.velocity.Y == -8f,
+                "summoned puppet jumps and fires along its original aim");
+        }
+        finally { (npc.Center, npc.velocity, target.Center) = original; }
+    }
+
     private static void AuditEnemyRangedDamage(Action<bool, string> check, NPC enemy, Player target,
         List<Projectile> ownedProjectiles, string name, int contactDamage, int launchDamage, int windup, int shotCount)
     {

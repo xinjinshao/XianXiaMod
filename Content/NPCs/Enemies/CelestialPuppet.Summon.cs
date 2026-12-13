@@ -96,12 +96,10 @@ public partial class CelestialPuppet
     }
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot)
-        => puppetSummon ? target.active && !target.dead && HasSynchronizedSummonTarget()
-            : ChargeAllowsContact && global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
+        => ChargeAllowsContact && (puppetSummon ? target.active && !target.dead && HasSynchronizedSummonTarget()
+            : global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target));
 
     public override bool CanHitNPC(NPC target) => !puppetSummon || HasSynchronizedSummonTarget();
-
-    private bool UsesChargeWarning => !puppetSummon;
 
     public override void SendExtraAI(BinaryWriter writer)
     {
@@ -109,7 +107,7 @@ public partial class CelestialPuppet
         writer.Write(parentSlot);
         writer.Write(parentSession);
         writer.Write(remaining);
-        if (UsesChargeWarning) WriteChargeWarning(writer);
+        WriteChargeWarning(writer);
     }
 
     public override void ReceiveExtraAI(BinaryReader reader)
@@ -119,11 +117,12 @@ public partial class CelestialPuppet
         short slot = reader.ReadInt16();
         long session = reader.ReadInt64();
         short lifetime = reader.ReadInt16();
-        if (!bound && !puppetSummon) ReadChargeWarning(reader);
+        ReadChargeWarning(reader);
         if (puppetSummon && (!bound || (parentSlot >= 0 && slot != parentSlot)
             || (parentSession > 0 && session != parentSession))) {
             rejectedBinding = true;
             remaining = 0;
+            ClearChargeWarning();
             return;
         }
         short receivedLifetime = lifetime >= 0 && lifetime <= MaximumSummonLifetime ? lifetime : (short)0;
@@ -133,6 +132,7 @@ public partial class CelestialPuppet
         puppetSummon = bound;
         parentSlot = slot >= 0 && slot < Main.maxNPCs ? slot : (short)-1;
         parentSession = session > 0 ? session : 0;
+        if (rejectedBinding) ClearChargeWarning();
 
     }
 }

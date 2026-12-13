@@ -1244,10 +1244,10 @@ try {
  nativePuppetBindingType.GetProperty("Entity",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).SetValue(nativePuppetBinding,nativePuppetBindingNpc);
  byte[] PuppetBindingWire(){using var stream=new MemoryStream();using var writer=new BinaryWriter(stream);nativePuppetBindingType.GetMethod("SendExtraAI").Invoke(nativePuppetBinding,new object[]{writer});return stream.ToArray();}
  Check((int)nativePuppetBindingType.GetField("MaximumSummonLifetime").GetRawConstantValue()==900,"Compiled summon lifetime 900 ticks");
- Check(PuppetBindingWire().Length==13,"Compiled summon extra-AI fixed thirteen bytes");
+ Check(PuppetBindingWire().Length==14,"Compiled puppet extra-AI includes the inactive attack warning");
  Check((bool)nativePuppetBindingType.GetMethod("PreAI").Invoke(nativePuppetBinding,null),"Compiled natural celestial puppet has no boss binding");
  using(var payload=new MemoryStream()){
-  using(var writer=new BinaryWriter(payload,System.Text.Encoding.UTF8,true)){writer.Write(true);writer.Write((short)-1);writer.Write(123L);writer.Write((short)900);}
+  using(var writer=new BinaryWriter(payload,System.Text.Encoding.UTF8,true)){writer.Write(true);writer.Write((short)-1);writer.Write(123L);writer.Write((short)900);writer.Write((byte)0);}
   var bytes=payload.ToArray();
   for(int length=0;length<bytes.Length;length++){
    var before=PuppetBindingWire();using var truncated=new MemoryStream(bytes[..length]);

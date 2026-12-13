@@ -50,4 +50,5 @@ namespace XianXia.Content.NPCs.Enemies{public partial class CelestialPuppet:Terr
     internal bool ChargeAllowsContact => true;
     internal void WriteChargeWarning(System.IO.BinaryWriter writer) => writer.Write((byte)0);
     internal void ReadChargeWarning(System.IO.BinaryReader reader) => reader.ReadByte();
+    private void ClearChargeWarning() { }
 }}

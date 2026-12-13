@@ -91,7 +91,17 @@ public partial class CelestialPuppet : ModNPC
 
     public override void PostAI()
     {
-        if (!NPC.active || !SynchronizeSummonTarget()) return;
+        if (!NPC.active) return;
+        if (!SynchronizeSummonTarget())
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient)
+            {
+                NPC.localAI[0] = 0f;
+                windupTarget = null;
+                ClearChargeWarning();
+            }
+            return;
+        }
         if (Main.netMode == NetmodeID.MultiplayerClient)
         {
             DrawChargeWarning();
@@ -113,11 +123,10 @@ public partial class CelestialPuppet : ModNPC
             ClearChargeWarning();
         }
         int phase = (int)NPC.localAI[1];
-        bool warnedMove = UsesChargeWarning;
         int remaining = AttackInterval - (int)++NPC.localAI[0];
         if (remaining > 0)
         {
-            if (warnedMove && remaining <= ChargeWarningDuration)
+            if (remaining <= ChargeWarningDuration)
             {
                 if (chargeWarning == 0)
                 {
@@ -133,24 +142,22 @@ public partial class CelestialPuppet : ModNPC
             return;
         }
         NPC.localAI[0] = 0f;
-        if (warnedMove && chargeWarning == 0) return;
+        if (chargeWarning == 0) return;
         NPC.localAI[1] = (phase + 1) % 3;
         switch (phase)
         {
             case 0:
-                NPC.velocity.X = (warnedMove ? chargeDirection.X : Math.Sign(target.Center.X - NPC.Center.X)) * 7f;
+                NPC.velocity.X = chargeDirection.X * 7f;
                 break;
             case 1:
                 NPC.velocity.Y -= 8f;
-                Vector2 aim = (warnedMove ? chargeDirection
-                    : (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY)) * 7f;
+                Vector2 aim = chargeDirection * 7f;
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, aim,
                     ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
                     BaseDamage / 3, 0.5f);
                 break;
             case 2:
-                NPC.velocity = (UsesChargeWarning ? chargeDirection
-                    : (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY)) * 10f;
+                NPC.velocity = chargeDirection * 10f;
                 break;
         }
         ClearChargeWarning();
@@ -166,7 +173,7 @@ public partial class CelestialPuppet : ModNPC
 
     private void ClearChargeWarning()
     {
-        if (chargeWarning > 0) NPC.netUpdate = true;
+        if (chargeWarning > 0 && Main.netMode != NetmodeID.MultiplayerClient) NPC.netUpdate = true;
         chargeWarning = 0;
         chargeWarningActive = false;
         chargeDirection = Vector2.Zero;

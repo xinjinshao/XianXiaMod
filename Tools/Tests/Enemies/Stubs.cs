@@ -94,7 +94,7 @@ namespace XianXia.Content.NPCs.Enemies{public partial class ObsessedSwordCultiva
 
 namespace XianXia.Content.NPCs.Enemies{public partial class HerbGardenVineSpirit{private bool SynchronizeSummonTarget()=>true;}}
 
-namespace XianXia.Content.NPCs.Enemies{public partial class CelestialPuppet{private bool SynchronizeSummonTarget()=>true;private bool UsesChargeWarning=>true;}}
+namespace XianXia.Content.NPCs.Enemies{public partial class CelestialPuppet{private bool SynchronizeSummonTarget()=>true;}}
 
 namespace Terraria {public static class NetMessage {public static List<(int Message,int Target,int Owner,int Buff,int Time)> Sent=new();public static void SendData(int message,int target,int excluded,object text,int owner,float buff,float time)=>Sent.Add((message,target,owner,(int)buff,(int)time));}}
 namespace Terraria.ID {public static class MessageID {public const int AddPlayerBuff=55;}}
