@@ -21,7 +21,9 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool tabletGuardWallBuilt;
     private int tabletGuardSent;
     private bool tabletGuardSwap;
+    private bool tabletGuardDisconnect;
     private int tabletGuardSwapStage;
+    private int tabletGuardVacancyFrames;
     private ulong tabletGuardWindupStarted;
     private static Vector2 TabletGuardWallOrigin => new(Main.spawnTileX * 16, CompanionWallY * 16 + 8);
     private static Vector2 TabletGuardOpenOrigin => new(Main.spawnTileX * 16, CompanionWallY * 16);
@@ -33,7 +35,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (tabletGuardSwap && tabletGuardSent == 0)
         {
             Vector2 target = TabletGuardOpenOrigin;
-            PinCompanionPlayer(Main.player[0], target);
+            if (Main.player[0].active) PinCompanionPlayer(Main.player[0], target);
             PinCompanionPlayer(Main.player[1], target - Vector2.UnitX * 77f);
             NPC guardFixture = Main.npc[tabletGuardIndex];
             guardFixture.Center = target - Vector2.UnitX * 120f;
@@ -65,9 +67,10 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckTabletGuardPush(bool server, Player owner, Player peer, Player local)
     {
-        if (!owner.active || owner.dead || !peer.active || peer.dead) return;
         bool wall = File.Exists(Path.Combine(Main.SavePath, "tablet-guard-wall.enabled"));
-        tabletGuardSwap = File.Exists(Path.Combine(Main.SavePath, "tablet-guard-swap.enabled"));
+        tabletGuardDisconnect = File.Exists(Path.Combine(Main.SavePath, "tablet-guard-disconnect.enabled"));
+        tabletGuardSwap = tabletGuardDisconnect || File.Exists(Path.Combine(Main.SavePath, "tablet-guard-swap.enabled"));
+        if ((!tabletGuardDisconnect && !owner.active) || (owner.active && owner.dead) || !peer.active || peer.dead) return;
         Vector2 origin = wall ? TabletGuardWallOrigin : TabletGuardOpenOrigin;
         Vector2 spectator = origin + Vector2.UnitX * (tabletGuardSwap ? -77f : 144f);
         bool started = File.Exists(Path.Combine(Main.SavePath, "tablet-guard-start.enabled"));
@@ -171,7 +174,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         NPC activeGuard = Main.npc[tabletGuardIndex];
         if (tabletGuardSwap)
         {
-            CheckTabletGuardTargetSwap(activeGuard, peer);
+            CheckTabletGuardTargetSwap(activeGuard, owner, peer);
             return;
         }
         tabletGuardCharged |= activeGuard.localAI[1] > 0f && activeGuard.defense == 82;
@@ -223,21 +226,36 @@ public sealed partial class LocalMultiplayerAuditSystem
         role = null;
     }
 
-    private void CheckTabletGuardTargetSwap(NPC guard, Player nextTarget)
+    private void CheckTabletGuardTargetSwap(NPC guard, Player originalTarget, Player nextTarget)
     {
         switch (tabletGuardSwapStage)
         {
             case 0 when guard.localAI[1] > 0f && guard.target == 0:
-                guard.target = nextTarget.whoAmI;
+                if (tabletGuardDisconnect)
+                    Report("Loopback tablet guard active charge before disconnect");
+                else guard.target = nextTarget.whoAmI;
                 tabletGuardSwapStage = 1;
                 break;
+            case 1 when tabletGuardDisconnect && originalTarget.active:
+                // Hold the initial charge while the driver closes the real client connection.
+                if (guard.localAI[1] is > 0f and < 60f) guard.localAI[1] = 60f;
+                if (guard.localAI[1] == 0f || guard.target != originalTarget.whoAmI)
+                    FailWipe("Tablet Guard lost the original charge before the client disconnected");
+                break;
             case 1:
-                if (guard.localAI[0] != 0f || guard.localAI[1] != 0f || guard.defense == 82)
+                // The socket can be closed after NPC updates and before this audit runs.
+                if (tabletGuardDisconnect && guard.target == originalTarget.whoAmI && ++tabletGuardVacancyFrames <= 2)
+                    return;
+                float idle = guard.localAI[0];
+                int maximumObservedIdle = tabletGuardDisconnect ? tabletGuardVacancyFrames + 1 : 0;
+                if (idle < 0f || idle > maximumObservedIdle || guard.localAI[1] != 0f || guard.defense == 82
+                    || guard.target != nextTarget.whoAmI)
                 {
-                    FailWipe("Tablet Guard retained its old charge after changing targets");
+                    FailWipe($"Tablet Guard did not reset after the target changed: target={guard.target}, "
+                        + $"idle={guard.localAI[0]}, charge={guard.localAI[1]}, defense={guard.defense}");
                     return;
                 }
-                tabletGuardWindupStarted = Main.GameUpdateCount;
+                tabletGuardWindupStarted = Main.GameUpdateCount - (ulong)idle;
                 tabletGuardSwapStage = 2;
                 Report("Loopback tablet guard old charge cancelled");
                 break;

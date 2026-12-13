@@ -1011,6 +1011,8 @@ def run(engine, dotnet, package, readers, world):
                     (save / "tablet-guard-wall.enabled").touch()
                 if os.environ.get("XIANXIA_TEST_TABLET_GUARD_SWAP") == "1":
                     (save / "tablet-guard-swap.enabled").touch()
+                if os.environ.get("XIANXIA_TEST_TABLET_GUARD_DISCONNECT") == "1":
+                    (save / "tablet-guard-disconnect.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_LAMP_VISUAL") == "1":
                 (save / "rare-lamp-visual.enabled").touch()
         elif pills:
@@ -1475,12 +1477,22 @@ def run(engine, dotnet, package, readers, world):
                 for role in roles[1:]:
                     wait_for(role, f"Loopback tablet guard blocked {role} no horizontal impulse")
                 (root / "server" / "tablet-guard-open.enabled").touch()
+            disconnected = os.environ.get("XIANXIA_TEST_TABLET_GUARD_DISCONNECT") == "1"
+            if disconnected:
+                wait_for("server", "Loopback tablet guard active charge before disconnect")
+                departing = clients.pop("Reader0")
+                departing.kill()
+                departing.wait(timeout=10)
+                departing.stdin.close()
+                processes.remove(departing)
+                wait_for("server", "Reader0 has left.")
             wait_for("server", "Loopback tablet guard push server charged and completed")
-            swapped = os.environ.get("XIANXIA_TEST_TABLET_GUARD_SWAP") == "1"
+            swapped = disconnected or os.environ.get("XIANXIA_TEST_TABLET_GUARD_SWAP") == "1"
             if swapped:
                 wait_for("server", "Loopback tablet guard old charge cancelled")
                 wait_for("server", "Loopback tablet guard fresh windup ticks=160")
-            wait_for("Reader0", f"Loopback tablet guard push Reader0 target={not swapped}")
+            if not disconnected:
+                wait_for("Reader0", f"Loopback tablet guard push Reader0 target={not swapped}")
             wait_for("Reader1", f"Loopback tablet guard push Reader1 target={swapped}")
             print("Verified live Tablet Guard target displacement and spectator exclusion", flush=True)
             return
