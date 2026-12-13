@@ -53,6 +53,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int IronShardNeighborMarker = 6202;
     internal const int IronShardContactMarker = 6203;
     internal const int JadeWormMarker = 6204;
+    internal const int JadeWormContactMarker = 6205;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -72,7 +73,8 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
         && npc.ai[3] is CelestialPuppetMarker or CelestialPuppetContactMarker;
     internal static bool IsIronShard(NPC npc) => npc.ModNPC is IronShardSpirit
         && npc.ai[3] is IronShardMarker or IronShardNeighborMarker or IronShardContactMarker;
-    internal static bool IsJadeWorm(NPC npc) => npc.ModNPC is ShatteredJadeWorm && npc.ai[3] == JadeWormMarker;
+    internal static bool IsJadeWorm(NPC npc) => npc.ModNPC is ShatteredJadeWorm
+        && npc.ai[3] is JadeWormMarker or JadeWormContactMarker;
 
     public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
         IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
@@ -82,7 +84,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
         if (IsJadeWorm(npc))
         {
             npc.noGravity = true;
-            npc.damage = 0;
+            npc.damage = npc.ai[3] == JadeWormContactMarker ? npc.defDamage : 0;
             if (npc.velocity.LengthSquared() < 16f)
             {
                 npc.Center = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);
@@ -197,6 +199,9 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionIronShardContactStep = 90;
     private const int CompanionIronShardWallStep = 92;
     private const int CompanionJadeWormStep = 94;
+    private const int CompanionJadeWormContactStep = 96;
+    private bool companionJadeDashSeen;
+    private int companionJadeWarningFrames, companionJadeOverlapFrames;
     private bool companionIronNeighborsSpawned, companionIronSawBothNeighbors, companionIronDashSeen;
     private bool companionIronCancelled;
     private bool companionIronWallVerified, companionIronRebuilding;
@@ -1468,6 +1473,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void CheckCompanionLockedAttack(Player owner, Player peer, Player local)
     {
         bool jadeWorm = companionStep >= CompanionJadeWormStep;
+        bool jadeContact = companionStep == CompanionJadeWormContactStep;
         bool ironShard = companionStep >= CompanionIronShardStep && !jadeWorm;
         bool reducedIronSwarm = companionStep == CompanionIronShardReducedStep;
         bool ironContact = companionStep == CompanionIronShardContactStep;
@@ -1531,7 +1537,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if ((moonbone && companionStep < CompanionMoonboneRangeStep)
                 || companionStep == CompanionArchiveEchoStep + 1 || (archiveSoul && companionStep < CompanionArchiveSoulWallStep)
                 || (puppet && companionStep < CompanionCelestialPuppetShotHitStep)
-                || (ironShard && companionStep < CompanionIronShardWallStep))
+                || (ironShard && companionStep < CompanionIronShardWallStep) || companionStep == CompanionJadeWormStep + 1)
             {
                 companionMoonboneBolt = companionMoonboneDash = companionMoonbonePastLane = companionMoonboneClean = false;
                 companionMoonboneCancelled = companionMoonboneBlockedVerified = companionMoonboneFreshWarning = false;
@@ -1579,6 +1585,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             target = companionPuppetChargeOrigin + companionPuppetAim
                 * (companionPuppetWarningFrames < 18 ? 0f : puppetOpeningContact ? 60f : 90f);
         if (puppetWall && !companionPuppetRebuilding) target = left;
+        if (jadeContact && companionLockedAttackWarned)
+            target = origin + (companionJadeWarningFrames < 15 ? Vector2.Zero : new Vector2(-90f, -20f));
         if (ironContact && companionLockedAttackWarned)
             target = companionIronWarningFrames < 15 ? origin : left;
         if (ironWall) target = companionIronRebuilding ? right : left;
@@ -1608,7 +1616,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerLifeMana, number: local.whoAmI);
                 NetMessage.SendData(MessageID.PlayerBuffs, number: local.whoAmI);
             }
-            if (++companionPositionFrames % 5 == 0 || ((puppetContact || ironContact) && companionLockedAttackWarned))
+            if (++companionPositionFrames % 5 == 0 || ((puppetContact || ironContact || jadeContact) && companionLockedAttackWarned))
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             if (companionPositionFrames == 120)
                 Report(resetHealth ? $"Loopback {enemy} ready {role} step={companionStep}" : $"Loopback larva ready {role}");
@@ -1626,7 +1634,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                         : ironShard ? ModContent.NPCType<IronShardSpirit>() : puppet ? ModContent.NPCType<CelestialPuppet>()
                         : archiveSoul ? ModContent.NPCType<ArchivedImmortalSoul>() : archiveEcho ? ModContent.NPCType<ScriptureArchiveEcho>()
                         : moonbone ? ModContent.NPCType<MoonboneCultivator>() : ModContent.NPCType<StarAbyssLarva>(),
-                    ai3: jadeWorm ? LoopbackCompanionTarget.JadeWormMarker
+                    ai3: jadeContact ? LoopbackCompanionTarget.JadeWormContactMarker
+                        : jadeWorm ? LoopbackCompanionTarget.JadeWormMarker
                         : ironContact || ironWall ? LoopbackCompanionTarget.IronShardContactMarker
                         : ironShard ? LoopbackCompanionTarget.IronShardMarker
                         : puppetContact || puppetWall ? LoopbackCompanionTarget.CelestialPuppetContactMarker
@@ -1909,20 +1918,37 @@ public sealed partial class LocalMultiplayerAuditSystem
                     : archiveSoul ? $"Loopback archive soul warning {role} left step={companionStep}"
                     : ironShard && companionIronRebuilding ? $"Loopback iron shard rebuilt warning {role} right"
                     : ironShard ? $"Loopback iron shard warning {role} left step={companionStep}"
+                    : jadeWorm ? $"Loopback jade worm warning {role} left step={companionStep}"
                     : $"Loopback {enemy} warning {role} left");
             }
             if (jadeWorm)
             {
-                if (owner.statLife < CompanionCultivatorLife || peer.statLife < CompanionCultivatorLife
+                Vector2 direction = npc.velocity.SafeNormalize(Vector2.Zero);
+                Vector2 expected = new Vector2(-9f, -2f).SafeNormalize(Vector2.UnitX);
+                bool dashing = npc.velocity.LengthSquared() >= 36f && Vector2.DistanceSquared(direction, expected) <= 0.005f;
+                if (jadeContact)
+                {
+                    companionJadeWarningFrames++;
+                    companionJadeDashSeen |= dashing;
+                    if (!companionJadeDashSeen && npc.Hitbox.Intersects(owner.Hitbox) && ++companionJadeOverlapFrames == 4)
+                        Report($"Loopback jade worm harmless overlap {role}");
+                }
+                bool hurt = owner.statLife < CompanionCultivatorLife;
+                if (((!jadeContact || !companionJadeDashSeen) && hurt) || peer.statLife < CompanionCultivatorLife
                     || owner.HasBuff(disorder) || peer.HasBuff(disorder))
                 {
                     FailWipe("the jade worm audit player took unexpected damage");
                     return;
                 }
+                if (jadeContact)
+                {
+                    if (!companionJadeDashSeen || !hurt || companionJadeOverlapFrames < 4) return;
+                    Report($"Loopback jade worm contact hit {role} target={owner.statLife} observer={peer.statLife}");
+                    companionStep++;
+                    return;
+                }
                 if (Vector2.DistanceSquared(owner.Center, right) > 16f * 16f || npc.Center.X > origin.X - 20f) return;
-                Vector2 direction = npc.velocity.SafeNormalize(Vector2.Zero);
-                Vector2 expected = new Vector2(-9f, -2f).SafeNormalize(Vector2.UnitX);
-                if (npc.velocity.LengthSquared() < 36f || Vector2.DistanceSquared(direction, expected) > 0.005f)
+                if (!dashing)
                 {
                     FailWipe($"the jade worm did not dash in the warned direction: {npc.velocity}");
                     return;
