@@ -1425,7 +1425,23 @@ def run(engine, dotnet, package, readers, world):
                 (root / role / "companion-97.enabled").touch()
             for role in roles:
                 wait_for(role, f"Loopback jade worm cleanup {role} step=97")
-            print("Verified live Shattered Jade Worm locked dash, warning overlap, and contact hit", flush=True)
+            for role in roles[1:]:
+                (root / role / "companion-98.enabled").touch()
+            for role in roles[1:]:
+                wait_for(role, f"Loopback jade worm ready {role} step=98")
+            (root / "server" / "companion-98.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback jade worm warning {role} left step=98")
+                wait_for(role, f"Loopback jade worm wall {role} target=400 observer=400")
+            (root / "server" / "jade-worm-remove-wall.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback jade worm rebuilt warning {role} right")
+                wait_for(role, f"Loopback jade worm rebuilt dash {role} up-right")
+            for role in roles:
+                (root / role / "companion-99.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback jade worm cleanup {role} step=99")
+            print("Verified live Shattered Jade Worm locked dash, contact, and fresh windup after wall removal", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_IRON_SHARD_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")

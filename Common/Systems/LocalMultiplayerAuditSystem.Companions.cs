@@ -200,7 +200,9 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionIronShardWallStep = 92;
     private const int CompanionJadeWormStep = 94;
     private const int CompanionJadeWormContactStep = 96;
+    private const int CompanionJadeWormWallStep = 98;
     private bool companionJadeDashSeen;
+    private bool companionJadeWallCancelled, companionJadeWallVerified, companionJadeRebuilding;
     private int companionJadeWarningFrames, companionJadeOverlapFrames;
     private bool companionIronNeighborsSpawned, companionIronSawBothNeighbors, companionIronDashSeen;
     private bool companionIronCancelled;
@@ -1474,6 +1476,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         bool jadeWorm = companionStep >= CompanionJadeWormStep;
         bool jadeContact = companionStep == CompanionJadeWormContactStep;
+        bool jadeWall = companionStep == CompanionJadeWormWallStep;
         bool ironShard = companionStep >= CompanionIronShardStep && !jadeWorm;
         bool reducedIronSwarm = companionStep == CompanionIronShardReducedStep;
         bool ironContact = companionStep == CompanionIronShardContactStep;
@@ -1537,7 +1540,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if ((moonbone && companionStep < CompanionMoonboneRangeStep)
                 || companionStep == CompanionArchiveEchoStep + 1 || (archiveSoul && companionStep < CompanionArchiveSoulWallStep)
                 || (puppet && companionStep < CompanionCelestialPuppetShotHitStep)
-                || (ironShard && companionStep < CompanionIronShardWallStep) || companionStep == CompanionJadeWormStep + 1)
+                || (ironShard && companionStep < CompanionIronShardWallStep) || (jadeWorm && companionStep < CompanionJadeWormWallStep))
             {
                 companionMoonboneBolt = companionMoonboneDash = companionMoonbonePastLane = companionMoonboneClean = false;
                 companionMoonboneCancelled = companionMoonboneBlockedVerified = companionMoonboneFreshWarning = false;
@@ -1555,6 +1558,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionIronNeighborsSpawned = companionIronSawBothNeighbors = companionIronDashSeen = false;
                 companionIronCancelled = false;
                 companionIronWarningFrames = companionIronOverlapFrames = 0;
+                companionJadeWarningFrames = companionJadeOverlapFrames = 0;
+                companionJadeDashSeen = false;
                 companionPuppetCancelled = false;
                 companionPuppetWallVerified = companionPuppetRebuilding = false;
                 companionPositionFrames = 0;
@@ -1587,6 +1592,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (puppetWall && !companionPuppetRebuilding) target = left;
         if (jadeContact && companionLockedAttackWarned)
             target = origin + (companionJadeWarningFrames < 15 ? Vector2.Zero : new Vector2(-90f, -20f));
+        if (jadeWall) target = companionJadeRebuilding && !companionLockedAttackWarned ? right : left;
         if (ironContact && companionLockedAttackWarned)
             target = companionIronWarningFrames < 15 ? origin : left;
         if (ironWall) target = companionIronRebuilding ? right : left;
@@ -1694,6 +1700,29 @@ public sealed partial class LocalMultiplayerAuditSystem
         foreach (NPC npc in Main.ActiveNPCs)
         {
             if (!IsAuditNpc(npc)) continue;
+            if (jadeWall && companionJadeWallVerified && !companionJadeRebuilding)
+            {
+                if (WorldGen.SolidTile(wallX, CompanionWallY))
+                {
+                    if (local != null || !File.Exists(Path.Combine(Main.SavePath, "jade-worm-remove-wall.enabled"))) return;
+                    for (int y = wallY; y < wallY + wallHeight; y++) Main.tile[wallX, y].ClearEverything();
+                    NetMessage.SendTileSquare(-1, wallX, wallY, 1, wallHeight);
+                    companionAttackWallPlaced = false;
+                }
+                companionJadeRebuilding = true;
+                companionLockedAttackWarned = false;
+                companionJadeWarningFrames = 0;
+                return;
+            }
+            if (jadeWall && companionJadeRebuilding)
+            {
+                companionJadeWarningFrames++;
+                if (local == null && companionJadeWarningFrames < 120 && npc.velocity.LengthSquared() >= 36f)
+                {
+                    FailWipe("the jade worm dashed before its rebuilt windup completed");
+                    return;
+                }
+            }
             if (ironShard && npc.ai[3] == LoopbackCompanionTarget.IronShardNeighborMarker) continue;
             if (ironWall && companionIronWallVerified && !companionIronRebuilding)
             {
@@ -1875,7 +1904,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                 float verticalSign = companionSoulRebuilding ? -1f : 1f;
                 bool expectedAim = archiveSoul ? direction.X < -0.8f && direction.Y * verticalSign > 0.2f
                     : puppet && !puppetOpeningContact ? direction.X < -0.6f && direction.Y > 0.35f
-                    : Vector2.DistanceSquared(direction, companionIronRebuilding ? Vector2.UnitX : -Vector2.UnitX) <= 0.0025f;
+                    : Vector2.DistanceSquared(direction, companionIronRebuilding || companionJadeRebuilding ? Vector2.UnitX : -Vector2.UnitX) <= 0.0025f;
+                if (jadeWorm && companionJadeRebuilding && local == null)
+                    expectedAim &= companionJadeWarningFrames == 95 && remaining == 25;
                 if (ironShard && companionIronRebuilding && local == null)
                     expectedAim &= companionIronWarningFrames == 50 && remaining == 25;
                 if (puppet && !puppetOpeningContact)
@@ -1918,13 +1949,14 @@ public sealed partial class LocalMultiplayerAuditSystem
                     : archiveSoul ? $"Loopback archive soul warning {role} left step={companionStep}"
                     : ironShard && companionIronRebuilding ? $"Loopback iron shard rebuilt warning {role} right"
                     : ironShard ? $"Loopback iron shard warning {role} left step={companionStep}"
+                    : jadeWorm && companionJadeRebuilding ? $"Loopback jade worm rebuilt warning {role} right"
                     : jadeWorm ? $"Loopback jade worm warning {role} left step={companionStep}"
                     : $"Loopback {enemy} warning {role} left");
             }
             if (jadeWorm)
             {
                 Vector2 direction = npc.velocity.SafeNormalize(Vector2.Zero);
-                Vector2 expected = new Vector2(-9f, -2f).SafeNormalize(Vector2.UnitX);
+                Vector2 expected = new Vector2(companionJadeRebuilding ? 9f : -9f, -2f).SafeNormalize(Vector2.UnitX);
                 bool dashing = npc.velocity.LengthSquared() >= 36f && Vector2.DistanceSquared(direction, expected) <= 0.005f;
                 if (jadeContact)
                 {
@@ -1938,6 +1970,42 @@ public sealed partial class LocalMultiplayerAuditSystem
                     || owner.HasBuff(disorder) || peer.HasBuff(disorder))
                 {
                     FailWipe("the jade worm audit player took unexpected damage");
+                    return;
+                }
+                if (jadeWall && !companionJadeRebuilding)
+                {
+                    if (++companionJadeWarningFrames == 7 && local == null)
+                    {
+                        for (int y = wallY; y < wallY + wallHeight; y++)
+                        {
+                            if (!Main.tile[wallX, y].HasTile) continue;
+                            FailWipe("the jade worm wall audit needs empty tiles");
+                            return;
+                        }
+                        for (int y = wallY; y < wallY + wallHeight; y++) Main.tile[wallX, y].ResetToType(TileID.Stone);
+                        NetMessage.SendTileSquare(-1, wallX, wallY, 1, wallHeight);
+                        companionAttackWallPlaced = true;
+                    }
+                    using var phase = new MemoryStream();
+                    using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) npc.ModNPC.SendExtraAI(writer);
+                    bool wallPresent = WorldGen.SolidTile(wallX, CompanionWallY);
+                    if (wallPresent && phase.GetBuffer()[1] == 0 && companionJadeWarningFrames <= 18)
+                        companionJadeWallCancelled = true;
+                    if (npc.velocity.LengthSquared() >= 36f || phase.GetBuffer()[0] != 0)
+                    {
+                        FailWipe("the jade worm released its interrupted dash");
+                        return;
+                    }
+                    if (!wallPresent || !companionJadeWallCancelled || companionJadeWarningFrames < 40) return;
+                    companionJadeWallVerified = true;
+                    Report($"Loopback jade worm wall {role} target=400 observer=400");
+                    return;
+                }
+                if (companionJadeRebuilding)
+                {
+                    if (!dashing || npc.Center.X < origin.X + 20f || Vector2.DistanceSquared(owner.Center, left) > 16f * 16f) return;
+                    Report($"Loopback jade worm rebuilt dash {role} up-right");
+                    companionStep++;
                     return;
                 }
                 if (jadeContact)
