@@ -15,11 +15,15 @@ public partial class LocalMultiplayerAuditSystem
     private const int CompanionTalismanBatWallStep = 104;
     private const int CompanionGardenVineStep = 106;
     private const int CompanionGardenVineHitStep = 108;
+    private const int CompanionGardenVineNearStep = 110;
+    private const int CompanionGardenVineFarStep = 112;
     private bool companionSpiritBoltSeen;
     private bool companionBatWarningCancelled;
     private bool companionBatWallVerified, companionBatRebuilding;
     private int companionBatWarningFrames;
     private int companionBatRebuildFrames;
+    private bool companionVineWarningCancelled;
+    private int companionVineWarningFrames;
 
     private void CheckCompanionSpiritBolt(Player owner, Player peer, Player local)
     {
@@ -64,19 +68,23 @@ public partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
             Report($"Loopback {enemy} cleanup {role} step={companionStep}");
-            if (companionStep > (vine ? CompanionGardenVineHitStep : CompanionTalismanBatWallStep))
+            if (companionStep > (vine ? CompanionGardenVineFarStep : CompanionTalismanBatWallStep))
             {
                 role = null;
                 return;
             }
             companionLockedAttackSpawned = companionLockedAttackWarned = companionSpiritBoltSeen = false;
             companionPositionFrames = 0;
+            companionVineWarningCancelled = false;
+            companionVineWarningFrames = 0;
             companionStep++;
             return;
         }
 
         bool expectHit = companionStep == (vine ? CompanionGardenVineHitStep : CompanionTalismanBatHitStep);
         bool expectWall = companionStep == CompanionTalismanBatWallStep;
+        bool expectRangeCancel = companionStep is CompanionGardenVineNearStep or CompanionGardenVineFarStep;
+        Vector2 outsideRange = origin - Vector2.UnitX * (companionStep == CompanionGardenVineNearStep ? 144f : 512f);
         if (expectWall && companionBatWallVerified && !companionBatRebuilding)
         {
             if (local == null && File.Exists(Path.Combine(Main.SavePath, "talisman-bat-remove-wall.enabled")))
@@ -94,7 +102,8 @@ public partial class LocalMultiplayerAuditSystem
         }
         Vector2 target = companionBatRebuilding
             ? (companionLockedAttackWarned ? left : right)
-            : (companionLockedAttackWarned && !expectHit && !expectWall ? right : left);
+            : (companionLockedAttackWarned && !expectHit && !expectWall && !expectRangeCancel ? right : left);
+        if (expectRangeCancel && companionVineWarningFrames >= 6) target = outsideRange;
         Vector2 direction = companionBatRebuilding ? Vector2.UnitX : -Vector2.UnitX;
         if (local != null)
         {
@@ -138,7 +147,7 @@ public partial class LocalMultiplayerAuditSystem
             PinCompanionPlayer(peer, observer);
         }
 
-        if (!companionLockedAttackWarned || expectWall)
+        if (!companionLockedAttackWarned || expectWall || expectRangeCancel)
         {
             foreach (NPC npc in Main.ActiveNPCs)
             {
@@ -158,6 +167,16 @@ public partial class LocalMultiplayerAuditSystem
                 int remaining = reader.ReadByte();
                 if (companionLockedAttackWarned)
                 {
+                    if (expectRangeCancel)
+                    {
+                        float distance = Vector2.Distance(npc.Center, owner.Center);
+                        bool outOfRange = companionStep == CompanionGardenVineNearStep ? distance < 160f : distance > 480f;
+                        if (outOfRange && remaining == 0 && companionVineWarningFrames <= 18
+                            && (local != null || (npc.localAI[1] == 104f
+                                && Collision.CanHitLine(npc.position, npc.width, npc.height, owner.position, owner.width, owner.height))))
+                            companionVineWarningCancelled = true;
+                        break;
+                    }
                     bool wallPresent = WorldGen.SolidTile(wallX, CompanionWallY);
                     if (wallPresent && remaining == 0 && companionBatWarningFrames <= 18
                         && (local != null || npc.localAI[0] == 0f))
@@ -189,9 +208,9 @@ public partial class LocalMultiplayerAuditSystem
         foreach (Projectile bolt in Main.ActiveProjectiles)
         {
             if (!IsBolt(bolt)) continue;
-            if (expectWall && !companionBatRebuilding)
+            if ((expectWall && !companionBatRebuilding) || expectRangeCancel)
             {
-                FailWipe("The talisman bat fired despite the wall interrupting its warning");
+                FailWipe($"The {enemy} fired despite the interrupted warning");
                 return;
             }
             if (!companionLockedAttackWarned || Vector2.DistanceSquared(owner.Center, target) > 256f || !bolt.hostile
@@ -205,6 +224,13 @@ public partial class LocalMultiplayerAuditSystem
             companionSpiritBoltSeen = true;
             if (expectHit || Vector2.Dot(bolt.Center - origin, direction) < targetDistance + 20f) continue;
             Report($"Loopback {enemy} {(companionBatRebuilding ? "rebuilt dodge" : "dodge")} {role} target={owner.statLife} observer={peer.statLife}");
+            companionStep++;
+            return;
+        }
+        if (expectRangeCancel && companionLockedAttackWarned)
+        {
+            if (++companionVineWarningFrames < 40 || !companionVineWarningCancelled) return;
+            Report($"Loopback garden vine range {role} step={companionStep} target={owner.statLife} observer={peer.statLife}");
             companionStep++;
             return;
         }

@@ -1406,7 +1406,8 @@ def run(engine, dotnet, package, readers, world):
         if companions and (garden_vine or os.environ.get("XIANXIA_TEST_TALISMAN_BAT_ONLY") == "1"):
             roles = ("server", "Reader0", "Reader1")
             enemy = "garden vine" if garden_vine else "talisman bat"
-            cases = ((106, "dodge"), (108, "hit")) if garden_vine else ((100, "dodge"), (102, "hit"), (104, "wall"))
+            cases = (((106, "dodge"), (108, "hit"), (110, "range"), (112, "range")) if garden_vine
+                     else ((100, "dodge"), (102, "hit"), (104, "wall")))
             for step, result in cases:
                 for role in roles[1:]:
                     (root / role / f"companion-{step}.enabled").touch()
@@ -1415,7 +1416,8 @@ def run(engine, dotnet, package, readers, world):
                 (root / "server" / f"companion-{step}.enabled").touch()
                 for role in roles:
                     wait_for(role, f"Loopback {enemy} warning {role} left step={step}", timeout=150)
-                    wait_for(role, f"Loopback {enemy} {result} {role} target=")
+                    stage = f" step={step}" if result == "range" else ""
+                    wait_for(role, f"Loopback {enemy} {result} {role}{stage} target=")
                 if result == "wall":
                     (root / "server" / "talisman-bat-remove-wall.enabled").touch()
                     for role in roles:
