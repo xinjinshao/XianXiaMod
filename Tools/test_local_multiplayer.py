@@ -1373,23 +1373,26 @@ def run(engine, dotnet, package, readers, world):
             roles = ("server", "Reader0", "Reader1")
             expected_counts = ((1, 1), (0, 1), (1, 1), (0, 0))
             gates = {8: "RequiresHardmode", 12: "RequiresPlantera", 16: "RequiresGolem", 20: "RequiresMoonLord"}
+            crafts = {
+                0: ("companion pendant", "stones=8 stars=3"),
+                4: ("furnace contract", "stones=18 slag=16 embers=2"),
+                8: ("Star Abyss contract", "crystals=8 membranes=8 stones=16"),
+                12: ("Nascent Soul talisman", "sword=8 pages=12 stones=20"),
+                16: ("Celestial Puppet token", "seal=1 fragments=12 stones=24"),
+                20: ("Archived Soul contract", "moonbone=20 remnant=8 stones=36"),
+            }
             for step, (owner_count, peer_count) in enumerate(expected_counts * 6):
                 for name in roles:
                     (root / name / f"companion-{step}.enabled").touch()
-                if step == 0:
-                    for name in roles[1:]:
-                        wait_for(name, f"Loopback crafted companion pendant {name} stones=8 stars=3")
-                if step == 4:
-                    for name in roles[1:]:
-                        wait_for(name, f"Loopback crafted furnace contract {name} stones=18 slag=16 embers=2")
                 if step in gates:
                     for name in roles:
                         wait_for(name, f"Loopback companion world denied {name} step={step} gate={gates[step]}")
                     for name in roles:
                         (root / name / f"companion-unlock-{step}.enabled").touch()
-                if step == 8:
+                if step in crafts:
+                    item, materials = crafts[step]
                     for name in roles[1:]:
-                        wait_for(name, f"Loopback crafted Star Abyss contract {name} crystals=8 membranes=8 stones=16")
+                        wait_for(name, f"Loopback crafted {item} {name} {materials}")
                 if step % 4 == 0:
                     for name in roles:
                         wait_for(name, f"Loopback companion wall blocked {name} step={step} life=")

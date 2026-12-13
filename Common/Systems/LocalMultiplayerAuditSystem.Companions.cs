@@ -5,6 +5,7 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using Terraria.ObjectData;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Projectiles;
@@ -238,9 +239,9 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool furnace = item.ModItem is FurnaceAshSpiritContract;
         NPC target = combat ? PrepareCompanionTarget(local) : null;
         if (combat && (target == null || !companionWallConfirmed && !CompanionPlayersInArena(owner, peer))) return;
-        if (companionStep is 0 or 4 or 8 && local != null)
+        if (combat && local != null)
         {
-            if (companionCraftedItem == null && !CraftEarlyCompanionItem(local, item)) return;
+            if (companionCraftedItem == null && !CraftCompanionItem(local, item)) return;
             item = companionCraftedItem;
         }
         bool movingTarget = companionStep == LoopbackCompanionTarget.MovingStep;
@@ -249,16 +250,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (furnace && target != null && target.HasBuff(BuffID.OnFire3)) companionBurnObserved = true;
         if (server && stage == 1 && companionTargetSpawned)
         {
-            if (companionStep is 1 or 5 or 9)
-            {
-                int forgeX = Main.spawnTileX - 2;
-                int width = companionStep switch { 5 => 6, 9 => 4, _ => 2 };
-                int height = companionStep == 9 ? 5 : 4;
-                for (int x = forgeX; x < forgeX + width; x++)
-                for (int y = CompanionWallY; y < CompanionWallY + height; y++)
-                    Main.tile[x, y].ClearEverything();
-                NetMessage.SendTileSquare(-1, forgeX, CompanionWallY, width, height);
-            }
+            UpdateCompanionCraftingStation(item, place: false);
             foreach (NPC fixture in Main.ActiveNPCs)
             {
                 if (!LoopbackCompanionTarget.IsTarget(fixture)) continue;
@@ -431,13 +423,20 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
     }
 
-    private bool CraftEarlyCompanionItem(Player player, Item item)
+    private static int CompanionCraftingStation(Item item) => item.ModItem switch
+    {
+        StarAbyssLarvaContract => ModContent.TileType<StarPatternCauldronTile>(),
+        NascentSoulCloneTalisman => ModContent.TileType<SectTrialAltarTile>(),
+        CelestialPuppetToken => ModContent.TileType<HeavenFireFurnaceTile>(),
+        ArchivedImmortalSoulContract => ModContent.TileType<DaoSeveringAltarTile>(),
+        _ => ModContent.TileType<ArtifactForgeTile>()
+    };
+
+    private bool CraftCompanionItem(Player player, Item item)
     {
         bool furnace = item.ModItem is FurnaceAshSpiritContract;
-        bool star = item.ModItem is StarAbyssLarvaContract;
         player.AdjTiles();
-        int station = star ? ModContent.TileType<StarPatternCauldronTile>() : ModContent.TileType<ArtifactForgeTile>();
-        if (!player.adjTile[station] || furnace && !player.adjTile[TileID.WorkBenches])
+        if (!player.adjTile[CompanionCraftingStation(item)] || furnace && !player.adjTile[TileID.WorkBenches])
             return false;
         const int stoneSlot = 8, materialSlot = 9, firstEmber = 10, secondEmber = 11;
         RememberCompanionInput(player);
@@ -447,20 +446,33 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             FurnaceAshSpiritContract => 18,
             StarAbyssLarvaContract => 16,
+            NascentSoulCloneTalisman => 20,
+            CelestialPuppetToken => 24,
+            ArchivedImmortalSoulContract => 36,
             _ => 8
         });
         player.inventory[materialSlot] = item.ModItem switch
         {
             FurnaceAshSpiritContract => new Item(ModContent.ItemType<FurnaceSlagIron>(), 16),
             StarAbyssLarvaContract => new Item(ModContent.ItemType<StarEclipseCrystal>(), 8),
+            NascentSoulCloneTalisman => new Item(ModContent.ItemType<BrokenSwordIntent>(), 8),
+            CelestialPuppetToken => new Item(ModContent.ItemType<HeavenTabletSeal>()),
+            ArchivedImmortalSoulContract => new Item(ModContent.ItemType<Moonbone>(), 20),
             _ => new Item(ItemID.FallenStar, 3)
         };
         try
         {
+            player.inventory[firstEmber] = item.ModItem switch
+            {
+                StarAbyssLarvaContract => new Item(ModContent.ItemType<StarAbyssMembrane>(), 8),
+                NascentSoulCloneTalisman => new Item(ModContent.ItemType<TornScrollPage>(), 12),
+                CelestialPuppetToken => new Item(ModContent.ItemType<HeavenDaoFragment>(), 12),
+                ArchivedImmortalSoulContract => new Item(ModContent.ItemType<ArchiveRemnantLight>(), 8),
+                _ => new Item()
+            };
             if (furnace)
             {
                 int ember = ModContent.ItemType<OldFurnaceEmber>();
-                player.inventory[firstEmber] = new Item();
                 player.inventory[secondEmber] = new Item();
                 if (!CraftStarterItem(player, ember, firstEmber) || !CraftStarterItem(player, ember, secondEmber)) return false;
                 if (player.inventory[stoneSlot].stack != 12 || player.inventory[materialSlot].stack != 8)
@@ -469,10 +481,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                     return false;
                 }
             }
-            if (star) player.inventory[firstEmber] = new Item(ModContent.ItemType<StarAbyssMembrane>(), 8);
             if (!CraftStarterItem(player, item.type, CompanionHotbarSlot)) return false;
             if (!player.inventory[stoneSlot].IsAir || !player.inventory[materialSlot].IsAir
-                || (furnace || star) && !player.inventory[firstEmber].IsAir || furnace && !player.inventory[secondEmber].IsAir)
+                || !player.inventory[firstEmber].IsAir || furnace && !player.inventory[secondEmber].IsAir)
             {
                 FailWipe("the companion recipe did not consume the supplied materials");
                 return false;
@@ -482,6 +493,9 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 FurnaceAshSpiritContract => $"Loopback crafted furnace contract {role} stones=18 slag=16 embers=2",
                 StarAbyssLarvaContract => $"Loopback crafted Star Abyss contract {role} crystals=8 membranes=8 stones=16",
+                NascentSoulCloneTalisman => $"Loopback crafted Nascent Soul talisman {role} sword=8 pages=12 stones=20",
+                CelestialPuppetToken => $"Loopback crafted Celestial Puppet token {role} seal=1 fragments=12 stones=24",
+                ArchivedImmortalSoulContract => $"Loopback crafted Archived Soul contract {role} moonbone=20 remnant=8 stones=36",
                 _ => $"Loopback crafted companion pendant {role} stones=8 stars=3"
             });
             return true;
@@ -490,6 +504,40 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             (player.inventory[stoneSlot], player.inventory[materialSlot], player.inventory[firstEmber], player.inventory[secondEmber]) = previous;
         }
+    }
+
+    private bool UpdateCompanionCraftingStation(Item item, bool place)
+    {
+        int station = CompanionCraftingStation(item);
+        var data = TileObjectData.GetTileData(station, 0);
+        bool bench = item.ModItem is FurnaceAshSpiritContract;
+        int left = Main.spawnTileX - 2;
+        int width = bench ? 6 : data.Width;
+        int height = data.Height + 1;
+        for (int x = left; x < left + width; x++)
+        for (int y = CompanionWallY; y < CompanionWallY + height; y++)
+        {
+            if (!place) Main.tile[x, y].ClearEverything();
+            else if (Main.tile[x, y].HasTile)
+            {
+                FailWipe("the companion crafting fixture needs empty space for its stations");
+                return false;
+            }
+        }
+        if (place)
+        {
+            int ground = CompanionWallY + height - 1;
+            for (int x = left; x < left + width; x++)
+                Main.tile[x, ground].ResetToType(TileID.Stone);
+            if (!WorldGen.PlaceObject(left + data.Origin.X, CompanionWallY + data.Origin.Y, station)
+                || bench && !WorldGen.PlaceObject(left + 4, ground - 1, TileID.WorkBenches))
+            {
+                FailWipe("the companion crafting fixture could not place its stations");
+                return false;
+            }
+        }
+        NetMessage.SendTileSquare(-1, left, CompanionWallY, width, height);
+        return true;
     }
 
     private static int CompanionWallX => Main.spawnTileX + CompanionWallOffset;
@@ -555,29 +603,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (local == null && !companionTargetSpawned)
         {
-            if (companionStep is 0 or 4 or 8)
-            {
-                int forgeX = Main.spawnTileX - 2;
-                int width = companionStep switch { 4 => 6, 8 => 4, _ => 2 };
-                int height = companionStep == 8 ? 5 : 4;
-                for (int x = forgeX; x < forgeX + width; x++)
-                for (int y = CompanionWallY; y < CompanionWallY + height; y++)
-                {
-                    if (!Main.tile[x, y].HasTile) continue;
-                    FailWipe("the companion crafting fixture needs empty space for the forge");
-                    return null;
-                }
-                for (int x = forgeX; x < forgeX + width; x++)
-                    Main.tile[x, CompanionWallY + height - 1].ResetToType(TileID.Stone);
-                int station = companionStep == 8 ? ModContent.TileType<StarPatternCauldronTile>() : ModContent.TileType<ArtifactForgeTile>();
-                if (!WorldGen.PlaceObject(forgeX, CompanionWallY + height - 2, station)
-                    || companionStep == 4 && !WorldGen.PlaceObject(forgeX + 4, CompanionWallY + 2, TileID.WorkBenches))
-                {
-                    FailWipe("the companion crafting fixture could not place the forge");
-                    return null;
-                }
-                NetMessage.SendTileSquare(-1, forgeX, CompanionWallY, width, height);
-            }
+            if (!UpdateCompanionCraftingStation(companionItems[companionStep / 4], place: true)) return null;
             for (int x = CompanionWallX; x < CompanionWallX + CompanionWallWidth; x++)
             for (int offset = -CompanionWallRadius; offset <= CompanionWallRadius; offset++)
             {
