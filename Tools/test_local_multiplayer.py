@@ -964,8 +964,11 @@ def run(engine, dotnet, package, readers, world):
                 (save / "archive-echo-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_ARCHIVE_SOUL_ONLY") == "1":
                 (save / "archive-soul-only.enabled").touch()
-            if os.environ.get("XIANXIA_TEST_CELESTIAL_PUPPET_ONLY") == "1":
+            if (os.environ.get("XIANXIA_TEST_CELESTIAL_PUPPET_ONLY") == "1"
+                    or os.environ.get("XIANXIA_TEST_SUMMONED_PUPPET_ONLY") == "1"):
                 (save / "celestial-puppet-only.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_SUMMONED_PUPPET_ONLY") == "1":
+                (save / "summoned-puppet.enabled").touch()
             if os.environ.get("XIANXIA_TEST_IRON_SHARD_ONLY") == "1":
                 (save / "iron-shard-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_JADE_WORM_ONLY") == "1":
@@ -1557,7 +1560,8 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(role, f"Loopback iron shard cleanup {role} step=93")
             print("Verified live Iron Shard Spirit swarm speed, charge contact, wall cancellation, and fresh windup", flush=True)
             return
-        if companions and os.environ.get("XIANXIA_TEST_CELESTIAL_PUPPET_ONLY") == "1":
+        if companions and (os.environ.get("XIANXIA_TEST_CELESTIAL_PUPPET_ONLY") == "1"
+                           or os.environ.get("XIANXIA_TEST_SUMMONED_PUPPET_ONLY") == "1"):
             roles = ("server", "Reader0", "Reader1")
             for role in roles[1:]:
                 (root / role / "companion-76.enabled").touch()

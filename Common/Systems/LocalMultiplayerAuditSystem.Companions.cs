@@ -62,6 +62,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int CloudlingParentMarker = 6210;
     internal const int SummonedSoulMarker = 6211;
     internal const int SummonedSoulParentMarker = 6212;
+    internal const int SummonedPuppetParentMarker = 6213;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -91,13 +92,15 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal static bool IsCloudlingParent(NPC npc) => npc.ModNPC is TribulationCloudAvatar && npc.ai[3] == CloudlingParentMarker;
     internal static bool IsSummonedSoul(NPC npc) => npc.ModNPC is ArchivedImmortalSoul && npc.ai[3] == SummonedSoulMarker;
     internal static bool IsSummonedSoulParent(NPC npc) => npc.ModNPC is MoonboneImmortal && npc.ai[3] == SummonedSoulParentMarker;
+    internal static bool IsSummonedPuppetParent(NPC npc) =>
+        npc.ModNPC is BrokenHeavenInspector && npc.ai[3] == SummonedPuppetParentMarker;
 
     public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
         IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
 
     public override bool PreAI(NPC npc)
     {
-        if (IsGardenVineParent(npc) || IsCloudlingParent(npc) || IsSummonedSoulParent(npc))
+        if (IsGardenVineParent(npc) || IsCloudlingParent(npc) || IsSummonedSoulParent(npc) || IsSummonedPuppetParent(npc))
         {
             npc.velocity = Vector2.Zero;
             npc.damage = 0;
@@ -226,6 +229,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionArchiveSoulHitStep = 72;
     private const int CompanionArchiveSoulWallStep = 74;
     private const int CompanionCelestialPuppetStep = 76;
+    private bool companionSummonedPuppet;
     private const int CompanionCelestialPuppetContactStep = 78;
     private const int CompanionCelestialPuppetWallStep = 80;
     private const int CompanionCelestialPuppetOpeningContactStep = 82;
@@ -1528,6 +1532,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool ironContact = companionStep == CompanionIronShardContactStep;
         bool ironWall = companionStep == CompanionIronShardWallStep;
         bool puppet = companionStep >= CompanionCelestialPuppetStep && !ironShard && !jadeWorm;
+        bool summonedPuppet = puppet && companionSummonedPuppet;
         bool puppetOpeningContact = companionStep == CompanionCelestialPuppetOpeningContactStep;
         bool puppetShotHit = companionStep == CompanionCelestialPuppetShotHitStep;
         bool puppetContact = companionStep == CompanionCelestialPuppetContactStep || puppetOpeningContact;
@@ -1564,7 +1569,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 foreach (NPC npc in Main.ActiveNPCs)
                 {
-                    if (!IsAuditNpc(npc)) continue;
+                    if (!IsAuditNpc(npc) && !(summonedPuppet && LoopbackCompanionTarget.IsSummonedPuppetParent(npc))) continue;
                     npc.active = false;
                     NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
                 }
@@ -1681,7 +1686,21 @@ public sealed partial class LocalMultiplayerAuditSystem
             PinCompanionPlayer(peer, observer);
             if (!companionLockedAttackSpawned)
             {
-                int slot = NPC.NewNPC(owner.GetSource_FromThis(), (int)origin.X, (int)origin.Y,
+                var source = owner.GetSource_FromThis();
+                if (summonedPuppet)
+                {
+                    int parent = NPC.NewNPC(source, (int)origin.X + 192, (int)origin.Y - 224,
+                        ModContent.NPCType<BrokenHeavenInspector>(), ai3: LoopbackCompanionTarget.SummonedPuppetParentMarker,
+                        Target: owner.whoAmI);
+                    if (parent >= Main.maxNPCs)
+                    {
+                        FailWipe("Unable to spawn the celestial puppet's Inspector source");
+                        return;
+                    }
+                    Main.npc[parent].netUpdate = true;
+                    source = Main.npc[parent].GetSource_FromAI();
+                }
+                int slot = NPC.NewNPC(source, (int)origin.X, (int)origin.Y,
                     jadeWorm ? ModContent.NPCType<ShatteredJadeWorm>()
                         : ironShard ? ModContent.NPCType<IronShardSpirit>() : puppet ? ModContent.NPCType<CelestialPuppet>()
                         : archiveSoul ? ModContent.NPCType<ArchivedImmortalSoul>() : archiveEcho ? ModContent.NPCType<ScriptureArchiveEcho>()
@@ -1919,6 +1938,19 @@ public sealed partial class LocalMultiplayerAuditSystem
                 phase.Position = 0;
                 using var reader = new BinaryReader(phase);
                 if (archiveEcho || jadeWorm) reader.ReadByte(); // Skip the shield timer or dash event sequence.
+                if (summonedPuppet)
+                {
+                    bool bound = reader.ReadBoolean();
+                    int parentSlot = reader.ReadInt16();
+                    long session = reader.ReadInt64();
+                    NPC parent = parentSlot >= 0 && parentSlot < Main.maxNPCs ? Main.npc[parentSlot] : null;
+                    if (!bound || parent?.active != true || !LoopbackCompanionTarget.IsSummonedPuppetParent(parent)
+                        || parent.ModNPC is not BrokenHeavenInspector inspector || session <= 0 || inspector.SummonSession != session)
+                    {
+                        FailWipe($"Invalid celestial puppet Inspector source on {role}");
+                        return;
+                    }
+                }
                 if (archiveSoul || puppet || ironShard) phase.Position = 13; // Skip the summon binding prefix.
                 byte remaining = reader.ReadByte();
                 if (remaining == 0) return;
