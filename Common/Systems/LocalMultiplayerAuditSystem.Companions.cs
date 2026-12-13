@@ -43,6 +43,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int MovingStep = 8;
     internal const int ReloadedMarker = 6090;
     internal const int CultivatorMarker = 6190;
+    internal const int LarvaMarker = 6195;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -54,12 +55,19 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal static bool IsReloadedTarget(NPC npc) => IsTarget(npc) && npc.ai[3] is >= ReloadedMarker and < ReloadedMarker + 5;
     internal static bool IsCultivator(NPC npc) =>
         npc.ModNPC is StarEclipsedCultivator && npc.ai[3] is >= CultivatorMarker and <= CultivatorMarker + 2;
+    internal static bool IsLarva(NPC npc) => npc.ModNPC is StarAbyssLarva && npc.ai[3] == LarvaMarker;
 
     public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
         IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
 
     public override bool PreAI(NPC npc)
     {
+        if (IsLarva(npc))
+        {
+            npc.noGravity = true;
+            npc.damage = 0;
+            return false;
+        }
         if (IsCultivator(npc))
         {
             npc.noGravity = true;
@@ -125,6 +133,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionDesignatedTargetStep = 38;
     private const int CompanionReloadedUseStep = 40;
     private const int CompanionCultivatorStep = 50;
+    private const int CompanionLarvaStep = 56;
+    private bool companionLarvaSpawned, companionLarvaWarned;
     private const int CompanionCultivatorDodgeStep = 52;
     private const int CompanionCultivatorCoverStep = 54;
     private const int CompanionCultivatorLife = 400;
@@ -230,6 +240,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
         Player local = server ? null : Main.LocalPlayer;
+        if (companionStep >= CompanionLarvaStep)
+        {
+            CheckCompanionLarva(owner, peer, local);
+            return;
+        }
         if (companionStep >= CompanionCultivatorStep)
         {
             CheckCompanionCultivator(owner, peer, local);
@@ -1359,6 +1374,93 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!companionCultivatorWarned || !companionCultivatorHurt || !companionCultivatorDebuff) return;
         Report($"Loopback cultivator hit {role} target={owner.statLife} debuff=True observer={peer.statLife}");
         companionStep++;
+    }
+
+    private void CheckCompanionLarva(Player owner, Player peer, Player local)
+    {
+        if (companionStep > CompanionLarvaStep)
+        {
+            if (local == null)
+            {
+                foreach (NPC npc in Main.ActiveNPCs)
+                {
+                    if (!LoopbackCompanionTarget.IsLarva(npc)) continue;
+                    npc.active = false;
+                    NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
+                }
+            }
+            else if (companionReturnPosition is { } position)
+            {
+                PinCompanionPlayer(local, position);
+                NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+            }
+            Report($"Loopback larva cleanup {role}");
+            role = null;
+            return;
+        }
+        if (!owner.active || owner.dead || !peer.active || peer.dead) return;
+        Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
+        Vector2 left = origin - new Vector2(112f, 0f), right = origin + new Vector2(112f, 0f);
+        Vector2 observer = origin + new Vector2(0f, 112f);
+        if (local != null)
+        {
+            companionReturnPosition ??= local.Center;
+            PinCompanionPlayer(local, local == owner ? (companionLarvaWarned ? right : left) : observer);
+            if (++companionPositionFrames % 5 == 0)
+                NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+            if (companionPositionFrames == 120)
+                Report($"Loopback larva ready {role}");
+        }
+        else
+        {
+            if (!companionLarvaSpawned && (Vector2.DistanceSquared(owner.Center, left) > 16f * 16f
+                || Vector2.DistanceSquared(peer.Center, observer) > 16f * 16f)) return;
+            PinCompanionPlayer(owner, companionLarvaWarned ? right : left);
+            PinCompanionPlayer(peer, observer);
+            if (!companionLarvaSpawned)
+            {
+                int slot = NPC.NewNPC(owner.GetSource_FromThis(), (int)origin.X, (int)origin.Y,
+                    ModContent.NPCType<StarAbyssLarva>(), ai3: LoopbackCompanionTarget.LarvaMarker, Target: owner.whoAmI);
+                if (slot >= Main.maxNPCs)
+                {
+                    FailWipe("the larva audit could not allocate its enemy");
+                    return;
+                }
+                Main.npc[slot].Center = origin;
+                Main.npc[slot].netUpdate = true;
+                companionLarvaSpawned = true;
+                return;
+            }
+        }
+        foreach (NPC npc in Main.ActiveNPCs)
+        {
+            if (!LoopbackCompanionTarget.IsLarva(npc)) continue;
+            if (!companionLarvaWarned)
+            {
+                using var phase = new MemoryStream();
+                using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) npc.ModNPC.SendExtraAI(writer);
+                phase.Position = 0;
+                using var reader = new BinaryReader(phase);
+                if (reader.ReadByte() == 0) return;
+                Vector2 direction = new(reader.ReadSingle(), reader.ReadSingle());
+                if (Vector2.DistanceSquared(direction, -Vector2.UnitX) > 0.0025f)
+                {
+                    FailWipe($"the larva warning pointed away from the original target: {direction}");
+                    return;
+                }
+                companionLarvaWarned = true;
+                Report($"Loopback larva warning {role} left");
+            }
+            if (Vector2.DistanceSquared(owner.Center, right) > 16f * 16f || npc.velocity == Vector2.Zero) return;
+            if (npc.velocity.X > -7f || npc.velocity.Y > -3f)
+            {
+                FailWipe($"the larva did not leap toward the warned side: {npc.velocity}");
+                return;
+            }
+            Report($"Loopback larva leap {role} left after target switched right");
+            companionStep++;
+            return;
+        }
     }
 
     private bool CheckArchivedSoulCapacity(Player player, Item item)
