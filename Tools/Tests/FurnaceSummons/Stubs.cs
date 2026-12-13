@@ -18,7 +18,10 @@ namespace Terraria.ID{public static class MessageID{public const int SyncNPC=23;
 namespace Terraria{public static class NetMessage{public static int Calls;public static void SendData(int message,int number){Calls++;}}}
 
 namespace XianXia.Content.NPCs.Bosses{public partial class MoonboneImmortal:Terraria.ModLoader.ModNPC{}}
-namespace XianXia.Content.NPCs.Enemies{public partial class ArchivedImmortalSoul:Terraria.ModLoader.ModNPC{}}
+namespace XianXia.Content.NPCs.Enemies{public partial class ArchivedImmortalSoul:Terraria.ModLoader.ModNPC{
+    internal void WriteShotWarning(System.IO.BinaryWriter writer) => writer.Write((byte)0);
+    internal void ReadShotWarning(System.IO.BinaryReader reader) => reader.ReadByte();
+}}
 
 namespace XianXia.Content.NPCs.Bosses{public partial class TribulationCloudAvatar:Terraria.ModLoader.ModNPC{}}
 namespace XianXia.Content.NPCs.Enemies{public partial class TribulationCloudling:Terraria.ModLoader.ModNPC{}}

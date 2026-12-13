@@ -15,6 +15,7 @@ public partial class ArchivedImmortalSoul
     private short parentSlot = -1;
     private long parentSession;
     private short remaining;
+    private bool UsesTrajectoryWarning => !moonSummon;
 
     public override void OnSpawn(IEntitySource source)
     {
@@ -105,6 +106,7 @@ public partial class ArchivedImmortalSoul
         writer.Write(parentSlot);
         writer.Write(parentSession);
         writer.Write(remaining);
+        if (UsesTrajectoryWarning) WriteShotWarning(writer);
     }
 
     public override void ReceiveExtraAI(BinaryReader reader)
@@ -114,6 +116,7 @@ public partial class ArchivedImmortalSoul
         short slot = reader.ReadInt16();
         long session = reader.ReadInt64();
         short lifetime = reader.ReadInt16();
+        if (!bound && !moonSummon) ReadShotWarning(reader);
         if (moonSummon && (!bound || (parentSlot >= 0 && slot != parentSlot)
             || (parentSession > 0 && session != parentSession))) {
             rejectedBinding = true;

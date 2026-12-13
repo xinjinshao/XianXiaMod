@@ -1580,6 +1580,12 @@ public partial class SummonAuditSystem
             }
             if (enemy.ModNPC is ArchivedImmortalSoul)
             {
+                try
+                {
+                    AuditEnemyWarningPackets(check, actor, enemy, output, windup: 69, warningFrames: 25,
+                        interrupt: PlaceWall);
+                }
+                finally { RestoreWall(); }
                 for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                 int targetSlot = enemy.target;
                 Player previous = Main.player[targetSlot];
@@ -1591,20 +1597,22 @@ public partial class SummonAuditSystem
                     enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == 1 && NewBolts().Length == 1,
                         "native archive soul drops its prepared trajectory when the same slot receives another player");
+                    Vector2 expected = Vector2.Zero;
                     for (int frame = 1; frame < windup - 1; frame++)
                     {
                         replacement.Center -= new Vector2(0, 0.125f);
                         enemy.ModNPC.PostAI();
+                        if (frame == 69)
+                            expected = (replacement.Center - enemy.Center - new Vector2(0, 17 * 0.125f))
+                                .SafeNormalize(Vector2.UnitX) * 7f;
                     }
                     check(enemy.localAI[0] == windup - 1 && NewBolts().Length == 1,
                         "native archive soul waits a full tracking interval for the replacement");
-                    replacement.Center -= new Vector2(0, 0.125f);
+                    replacement.Center += new Vector2(0, 60f);
                     enemy.ModNPC.PostAI();
-                    Vector2 expected = (replacement.Center - enemy.Center - new Vector2(0, 17 * 0.125f))
-                        .SafeNormalize(Vector2.UnitX) * 7f;
                     check(NewBolts().Length == 2 && NewBolts().Count(bolt => bolt.hostile
                         && Vector2.DistanceSquared(bolt.velocity, expected) < 0.000001f) == 1,
-                        "native archive soul leads the replacement using only its freshly sampled path");
+                        "native archive soul preserves its warned lead when the replacement moves off the lane");
                 }
                 finally
                 {
@@ -1820,7 +1828,12 @@ public partial class SummonAuditSystem
     private static void AuditEnemyWarningPackets(Action<bool, string> check, Player actor, NPC authority,
         AuditOutputSocket output, int windup, byte warningFrames, Action interrupt)
     {
-        int timerOffset = authority.ModNPC is ScriptureArchiveEcho ? 1 : 0;
+        int timerOffset = authority.ModNPC switch
+        {
+            ScriptureArchiveEcho => 1,
+            ArchivedImmortalSoul => 13,
+            _ => 0
+        };
         int slot = authority.whoAmI;
         var replica = new NPC { whoAmI = slot };
         var previousConnection = Netplay.Connection;
@@ -1865,7 +1878,7 @@ public partial class SummonAuditSystem
                     check(direction == (actor.Center - authority.Center).SafeNormalize(Vector2.UnitY),
                         "native hawk warning packet carries the actual locked launch direction");
                 }
-                if (authority.ModNPC is StarAbyssLarva or MoonboneCultivator or ScriptureArchiveEcho)
+                if (authority.ModNPC is StarAbyssLarva or MoonboneCultivator or ScriptureArchiveEcho or ArchivedImmortalSoul)
                 {
                     check(phase.Length == timerOffset + (expected > 0 ? 9 : 1),
                         "native warning sends direction only while active: " + authority.ModNPC.Name);

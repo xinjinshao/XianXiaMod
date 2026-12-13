@@ -1041,16 +1041,35 @@ foreach (var (step, expectedSlope) in new[] { (0, 0f), (1, 17f / 100f), (500, 11
     int previousShots = Projectile.Spawns;
     for (int frame = 0; frame < 95; frame++)
     {
-        Main.player[0].Center = new(100, frame == 94 ? 0 : -step);
+        Main.player[0].Center = frame > 69 ? new(-100, 0) : new(100, frame == 69 ? 0 : -step);
         if (step == 1)
-            Main.player[0].Center = new(100, frame - 94);
+            Main.player[0].Center = frame > 69 ? new(-100, 0) : new(100, frame - 69);
         aimingSoul.PostAI();
+        if (frame == 69)
+        {
+            using var phase = new MemoryStream();
+            using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) aimingSoul.WriteShotWarning(writer);
+            phase.Position = 0;
+            using var reader = new BinaryReader(phase);
+            var replica = new ArchivedImmortalSoul();
+            replica.SetDefaults();
+            replica.ReadShotWarning(reader);
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.dedServ = false;
+            int priorDust = Dust.Calls;
+            replica.PostAI();
+            Check(phase.GetBuffer()[0] == 25 && Dust.Calls == priorDust + 1
+                && Dust.LastPosition.X > replica.NPC.Center.X && Projectile.Spawns == previousShots,
+                "The archive soul replica displays the predicted direction without firing.");
+            Main.netMode = NetmodeID.Server;
+            Main.dedServ = true;
+        }
     }
     var velocity = Projectile.LastVelocity;
     Check(Projectile.Spawns == previousShots + 1 && velocity.X > 0
         && Math.Abs(velocity.Y / velocity.X - expectedSlope) < 0.001f
         && Math.Abs(velocity.LengthSquared() - 49f) < 0.001f,
-        "Archive bolt aims at a still target, leads recent movement, and caps the lead after a large displacement.");
+        "Archive bolt preserves its warned aim for still, moving and large-displacement targets even after they cross behind it.");
 }
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(1000,1000);Main.player[0].velocity=new(1,0);var cloud=new TribulationCloudling();cloud.SetDefaults();cloud.NPC.Center=new(100,100);projectiles=Projectile.Spawns;Collision.Blocked=false;
 int cloudSearches = Collision.Calls;
