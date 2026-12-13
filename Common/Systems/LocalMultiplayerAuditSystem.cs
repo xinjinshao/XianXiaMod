@@ -157,7 +157,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             phase = Phase.Companions;
             companionSummonedPuppet = File.Exists(Path.Combine(root, "summoned-puppet.enabled"));
             companionSummonedShard = File.Exists(Path.Combine(root, "summoned-shard.enabled"));
-            companionStep = File.Exists(Path.Combine(root, "cloud-bottle-only.enabled")) ? CompanionCloudBottleStep
+            companionStep = File.Exists(Path.Combine(root, "cloud-bottle-jump-only.enabled")) ? CompanionCloudBottleJumpStep
+                : File.Exists(Path.Combine(root, "cloud-bottle-only.enabled")) ? CompanionCloudBottleStep
                 : File.Exists(Path.Combine(root, "summoned-soul-only.enabled")) ? CompanionSummonedSoulStep
                 : File.Exists(Path.Combine(root, "cloudling-only.enabled")) ? CompanionCloudlingStep
                 : File.Exists(Path.Combine(root, "garden-vine-only.enabled")) ? CompanionGardenVineStep

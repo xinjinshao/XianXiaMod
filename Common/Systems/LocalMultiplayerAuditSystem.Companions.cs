@@ -23,12 +23,29 @@ public sealed class LoopbackCompanionInput : ModPlayer
 
     public override bool PreItemCheck()
     {
-        ModContent.GetInstance<LocalMultiplayerAuditSystem>().ApplyCompanionInput(Player);
+        var audit = ModContent.GetInstance<LocalMultiplayerAuditSystem>();
+        audit.ApplyCompanionInput(Player);
+        audit.SetCloudBottleJumpControls(Player);
         return true;
     }
 
     public override void PostItemCheck() =>
         ModContent.GetInstance<LocalMultiplayerAuditSystem>().CheckCompanionInput(Player);
+
+    public override void SetControls() =>
+        ModContent.GetInstance<LocalMultiplayerAuditSystem>().SetCloudBottleJumpControls(Player);
+
+    public override void PreUpdate() =>
+        ModContent.GetInstance<LocalMultiplayerAuditSystem>().BeginCloudBottleJumpInput(Player);
+
+    public override void PostUpdate() =>
+        ModContent.GetInstance<LocalMultiplayerAuditSystem>().EndCloudBottleJumpInput(Player);
+
+    public override void OnExtraJumpStarted(ExtraJump jump, ref bool playSound)
+    {
+        if (jump == ExtraJump.CloudInABottle)
+            ModContent.GetInstance<LocalMultiplayerAuditSystem>().CountCloudBottleJump(Player);
+    }
 
     public override void ModifyMaxStats(out StatModifier health, out StatModifier mana)
     {
@@ -387,6 +404,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
         Player local = server ? null : Main.LocalPlayer;
+        if (companionStep >= CompanionCloudBottleJumpStep)
+        {
+            CheckCompanionCloudBottleJump(owner, peer, local);
+            return;
+        }
         if (companionStep >= CompanionCloudBottleStep)
         {
             CheckCompanionCloudBottle(owner, peer, local);
