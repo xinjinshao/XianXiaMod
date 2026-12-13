@@ -1373,15 +1373,16 @@ def run(engine, dotnet, package, readers, world):
             return
         def verify_cultivator(reader0_log):
             logs = (("server", "server"), ("Reader0", reader0_log), ("Reader1", "Reader1"))
-            for name, _ in logs:
-                (root / name / "companion-50.enabled").touch()
-            for name, log_name in logs:
-                wait_for(log_name, f"Loopback cultivator warning {name} left")
-                wait_for(log_name, f"Loopback cultivator hit {name} target=")
-            for name, _ in logs:
-                (root / name / "companion-51.enabled").touch()
-            for name, log_name in logs:
-                wait_for(log_name, f"Loopback cultivator cleanup {name}")
+            for step, result in ((50, "hit"), (52, "dodge")):
+                for name, _ in logs:
+                    (root / name / f"companion-{step}.enabled").touch()
+                for name, log_name in logs:
+                    wait_for(log_name, f"Loopback cultivator warning {name} left step={step}")
+                    wait_for(log_name, f"Loopback cultivator {result} {name} target=")
+                for name, _ in logs:
+                    (root / name / f"companion-{step + 1}.enabled").touch()
+                for name, log_name in logs:
+                    wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
         if companions and os.environ.get("XIANXIA_TEST_CULTIVATOR_ONLY") == "1":
             verify_cultivator("Reader0")
