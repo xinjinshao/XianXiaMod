@@ -65,7 +65,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                     if (courtPopulationStarted && !courtPopulationDone && info.Player.InModBiome<FallenHeavenPalaceBiome>())
                         courtCandidates++;
                 };
-                Report($"Loopback heaven population site court={courtNumber} x={point.X} y={point.Y}");
+                Report($"Loopback heaven population site court={courtNumber} x={point.X} y={point.Y} "
+                    + $"size={Main.maxTilesX}x{Main.maxTilesY} difficulty={Main.GameMode} seed={Main.ActiveWorldFileData.SeedText}");
             }
             else
             {

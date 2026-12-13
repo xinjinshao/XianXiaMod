@@ -1482,7 +1482,16 @@ def run(engine, dotnet, package, readers, world):
             for role in roles:
                 (root / role / "companion-214.enabled").touch()
             court_number = int(os.environ.get("XIANXIA_TEST_HEAVEN_COURT", "1"))
-            wait_for("server", f"Loopback heaven population site court={court_number} ")
+            site_prefix = f"Loopback heaven population site court={court_number} "
+            wait_for("server", site_prefix)
+            server_log = (root / "server.log").read_text(encoding="utf8", errors="replace")
+            site = re.search(re.escape(site_prefix) + r"x=\d+ y=\d+ size=\d+x\d+ difficulty=\d+ seed=(.+)", server_log)
+            if not site:
+                raise RuntimeError("Missing generated heaven court world identity")
+            expected_seed = os.environ.get("XIANXIA_TEST_HEAVEN_SEED")
+            if expected_seed is not None and site.group(1) != expected_seed:
+                raise RuntimeError(f"Heaven court fixture seed mismatch: expected {expected_seed!r}, found {site.group(1)!r}")
+            print(site.group(0), flush=True)
             for role in roles[1:]:
                 wait_for(role, f"Loopback heaven population ready {role}")
             (root / "server" / "heaven-population-start.enabled").touch()
