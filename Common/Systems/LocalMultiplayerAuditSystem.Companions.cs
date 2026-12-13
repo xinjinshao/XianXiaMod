@@ -51,6 +51,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int CelestialPuppetContactMarker = 6200;
     internal const int IronShardMarker = 6201;
     internal const int IronShardNeighborMarker = 6202;
+    internal const int IronShardContactMarker = 6203;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -69,7 +70,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal static bool IsCelestialPuppet(NPC npc) => npc.ModNPC is CelestialPuppet
         && npc.ai[3] is CelestialPuppetMarker or CelestialPuppetContactMarker;
     internal static bool IsIronShard(NPC npc) => npc.ModNPC is IronShardSpirit
-        && npc.ai[3] is IronShardMarker or IronShardNeighborMarker;
+        && npc.ai[3] is IronShardMarker or IronShardNeighborMarker or IronShardContactMarker;
 
     public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
         IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
@@ -87,7 +88,9 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
         if (IsMoonbone(npc) || IsArchiveEcho(npc) || IsArchiveSoul(npc) || IsCelestialPuppet(npc) || IsIronShard(npc))
         {
             npc.noGravity = true;
-            npc.damage = IsCelestialPuppet(npc) && npc.ai[3] == CelestialPuppetContactMarker ? npc.defDamage : 0;
+            bool contactTest = (IsCelestialPuppet(npc) && npc.ai[3] == CelestialPuppetContactMarker)
+                || (IsIronShard(npc) && npc.ai[3] == IronShardContactMarker);
+            npc.damage = contactTest ? npc.defDamage : 0;
             if (IsCelestialPuppet(npc) && npc.velocity.LengthSquared() < 90f
                 && (npc.Center.X <= Main.spawnTileX * 16 - 40f || npc.Center.Y <= (Main.spawnTileY - 70) * 16 - 40f))
             {
@@ -178,8 +181,9 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionCelestialPuppetShotHitStep = 84;
     private const int CompanionIronShardStep = 86;
     private const int CompanionIronShardReducedStep = 88;
-    private bool companionIronNeighborsSpawned, companionIronSawBothNeighbors;
-    private int companionIronWarningFrames;
+    private const int CompanionIronShardContactStep = 90;
+    private bool companionIronNeighborsSpawned, companionIronSawBothNeighbors, companionIronDashSeen;
+    private int companionIronWarningFrames, companionIronOverlapFrames;
     private bool companionPuppetDash, companionPuppetJump, companionPuppetBolt;
     private bool companionPuppetOpeningWarning, companionPuppetJumpWarning;
     private Vector2 companionPuppetJumpAim;
@@ -1448,6 +1452,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         bool ironShard = companionStep >= CompanionIronShardStep;
         bool reducedIronSwarm = companionStep == CompanionIronShardReducedStep;
+        bool ironContact = companionStep == CompanionIronShardContactStep;
         bool puppet = companionStep >= CompanionCelestialPuppetStep && !ironShard;
         bool puppetOpeningContact = companionStep == CompanionCelestialPuppetOpeningContactStep;
         bool puppetShotHit = companionStep == CompanionCelestialPuppetShotHitStep;
@@ -1505,7 +1510,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report(resetHealth ? $"Loopback {enemy} cleanup {role} step={companionStep}" : $"Loopback larva cleanup {role}");
             if ((moonbone && companionStep < CompanionMoonboneRangeStep)
                 || companionStep == CompanionArchiveEchoStep + 1 || (archiveSoul && companionStep < CompanionArchiveSoulWallStep)
-                || (puppet && companionStep < CompanionCelestialPuppetShotHitStep) || companionStep == CompanionIronShardStep + 1)
+                || (puppet && companionStep < CompanionCelestialPuppetShotHitStep)
+                || (ironShard && companionStep < CompanionIronShardContactStep))
             {
                 companionMoonboneBolt = companionMoonboneDash = companionMoonbonePastLane = companionMoonboneClean = false;
                 companionMoonboneCancelled = companionMoonboneBlockedVerified = companionMoonboneFreshWarning = false;
@@ -1520,8 +1526,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionPuppetDash = companionPuppetJump = companionPuppetBolt = companionPuppetChargeSeen = false;
                 companionPuppetOpeningWarning = companionPuppetJumpWarning = false;
                 companionPuppetWarningFrames = companionPuppetOverlapFrames = 0;
-                companionIronNeighborsSpawned = companionIronSawBothNeighbors = false;
-                companionIronWarningFrames = 0;
+                companionIronNeighborsSpawned = companionIronSawBothNeighbors = companionIronDashSeen = false;
+                companionIronWarningFrames = companionIronOverlapFrames = 0;
                 companionPuppetCancelled = false;
                 companionPuppetWallVerified = companionPuppetRebuilding = false;
                 companionPositionFrames = 0;
@@ -1552,6 +1558,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             target = companionPuppetChargeOrigin + companionPuppetAim
                 * (companionPuppetWarningFrames < 18 ? 0f : puppetOpeningContact ? 60f : 90f);
         if (puppetWall && !companionPuppetRebuilding) target = left;
+        if (ironContact && companionLockedAttackWarned)
+            target = companionIronWarningFrames < 15 ? origin : left;
         if (moonboneRange && companionMoonboneWarningFrames >= 6 && !companionMoonboneReturning)
             target = outside;
         if (companionLarvaLeapt)
@@ -1578,7 +1586,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerLifeMana, number: local.whoAmI);
                 NetMessage.SendData(MessageID.PlayerBuffs, number: local.whoAmI);
             }
-            if (++companionPositionFrames % 5 == 0 || (puppetContact && companionLockedAttackWarned))
+            if (++companionPositionFrames % 5 == 0 || ((puppetContact || ironContact) && companionLockedAttackWarned))
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             if (companionPositionFrames == 120)
                 Report(resetHealth ? $"Loopback {enemy} ready {role} step={companionStep}" : $"Loopback larva ready {role}");
@@ -1595,7 +1603,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                     ironShard ? ModContent.NPCType<IronShardSpirit>() : puppet ? ModContent.NPCType<CelestialPuppet>()
                         : archiveSoul ? ModContent.NPCType<ArchivedImmortalSoul>() : archiveEcho ? ModContent.NPCType<ScriptureArchiveEcho>()
                         : moonbone ? ModContent.NPCType<MoonboneCultivator>() : ModContent.NPCType<StarAbyssLarva>(),
-                    ai3: ironShard ? LoopbackCompanionTarget.IronShardMarker
+                    ai3: ironContact ? LoopbackCompanionTarget.IronShardContactMarker
+                        : ironShard ? LoopbackCompanionTarget.IronShardMarker
                         : puppetContact || puppetWall ? LoopbackCompanionTarget.CelestialPuppetContactMarker
                         : puppet ? LoopbackCompanionTarget.CelestialPuppetMarker
                         : archiveSoul ? LoopbackCompanionTarget.ArchiveSoulMarker : archiveEcho ? LoopbackCompanionTarget.ArchiveEchoMarker
@@ -1652,7 +1661,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         foreach (NPC npc in Main.ActiveNPCs)
         {
             if (!IsAuditNpc(npc)) continue;
-            if (ironShard && npc.ai[3] != LoopbackCompanionTarget.IronShardMarker) continue;
+            if (ironShard && npc.ai[3] == LoopbackCompanionTarget.IronShardNeighborMarker) continue;
             if (puppetWall && companionPuppetWallVerified && !companionPuppetRebuilding)
             {
                 if (WorldGen.SolidTile(wallX, CompanionWallY))
@@ -1885,10 +1894,24 @@ public sealed partial class LocalMultiplayerAuditSystem
                         nearbyNeighbors++;
                 }
                 companionIronSawBothNeighbors |= nearbyNeighbors == 2;
-                if (owner.statLife < CompanionCultivatorLife || peer.statLife < CompanionCultivatorLife
+                if (ironContact)
+                {
+                    companionIronDashSeen |= Vector2.DistanceSquared(npc.velocity, new Vector2(-16.5f, 0f)) <= 0.36f;
+                    if (!companionIronDashSeen && npc.Hitbox.Intersects(owner.Hitbox) && ++companionIronOverlapFrames == 4)
+                        Report($"Loopback iron shard harmless overlap {role}");
+                }
+                bool hurt = owner.statLife < CompanionCultivatorLife;
+                if (((!ironContact || !companionIronDashSeen) && hurt) || peer.statLife < CompanionCultivatorLife
                     || owner.HasBuff(disorder) || peer.HasBuff(disorder))
                 {
                     FailWipe($"unexpected iron shard audit damage: target={owner.statLife}, observer={peer.statLife}");
+                    return;
+                }
+                if (ironContact)
+                {
+                    if (!companionIronDashSeen || !hurt || companionIronOverlapFrames < 4) return;
+                    Report($"Loopback iron shard contact hit {role} target={owner.statLife} observer={peer.statLife}");
+                    companionStep++;
                     return;
                 }
                 if (Vector2.DistanceSquared(owner.Center, right) > 16f * 16f || npc.Center.X > origin.X - 24f
