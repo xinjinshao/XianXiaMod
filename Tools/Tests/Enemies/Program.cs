@@ -444,7 +444,12 @@ Main.netMode = NetmodeID.MultiplayerClient;
 Main.dedServ = false;
 int eclipseDust = Dust.Calls;
 eclipseObserver.PostAI();
-Check(Dust.Calls == eclipseDust + 1, "The observer renders the synchronized firing warning.");
+Check(Dust.Calls == eclipseDust + 6, "The observer renders six markers for the synchronized firing warning.");
+CopyEclipseWarning();
+Collision.LineBlocked = true;
+eclipseObserver.PostAI();
+Check(Dust.Calls == eclipseDust + 6, "A wall before the warning lane suppresses its particles.");
+Collision.LineBlocked = false;
 Main.netMode = NetmodeID.Server;
 Main.dedServ = true;
 eclipse.NPC.localAI[0] = 134;
@@ -458,7 +463,7 @@ CopyEclipseWarning();
 Main.netMode = NetmodeID.MultiplayerClient;
 Main.dedServ = false;
 for (int frame = 0; frame < 30; frame++) eclipseObserver.PostAI();
-Check(Dust.Calls == eclipseDust + 1 && Projectile.Spawns == beforeSpawns,
+Check(Dust.Calls == eclipseDust + 6 && Projectile.Spawns == beforeSpawns,
     "The receiving client stops rendering a cancelled firing warning and never creates a bolt.");
 Main.netMode = NetmodeID.Server;
 Main.dedServ = true;
@@ -526,8 +531,16 @@ using (var aimReader = new BinaryReader(aimPacket, System.Text.Encoding.UTF8, tr
 Main.netMode = NetmodeID.MultiplayerClient;
 Main.dedServ = false;
 eclipseObserver.PostAI();
-Check(Dust.LastPosition == eclipseObserver.NPC.Center + new Vector2(36, 0),
-    "The receiving client draws the warning in the server's locked direction.");
+Check(Dust.LastPosition == eclipseObserver.NPC.Center + new Vector2(216, 0),
+    "The receiving client draws the warning lane in the server's locked direction.");
+aimPacket.Position = 0;
+using (var aimReader = new BinaryReader(aimPacket, System.Text.Encoding.UTF8, true)) eclipseObserver.ReceiveExtraAI(aimReader);
+Collision.ClearLineDistance = 100f;
+int dustBeforePartialWall = Dust.Calls;
+eclipseObserver.PostAI();
+Check(Dust.Calls == dustBeforePartialWall + 2 && Dust.LastPosition == eclipseObserver.NPC.Center + new Vector2(72, 0),
+    "The warning keeps visible markers and stops at the first marker blocked by a wall.");
+Collision.ClearLineDistance = float.PositiveInfinity;
 
 Main.netMode = NetmodeID.Server;
 Main.dedServ = true;

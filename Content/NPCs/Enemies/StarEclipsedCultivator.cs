@@ -21,6 +21,8 @@ public class StarEclipsedCultivator : ModNPC
     private const int BaseDamage = 50;
     private const int ShotInterval = 135;
     private const int WarningDuration = 30;
+    private const int WarningMarkerSpacing = 36;
+    private const int WarningMarkerCount = 6;
     private const float AttackRange = 720f;
     private int shotWarning;
     private Vector2 shotDirection;
@@ -164,8 +166,12 @@ public class StarEclipsedCultivator : ModNPC
     private void DrawShotWarning()
     {
         if (Main.dedServ || shotWarning <= 0 || shotWarning % 5 != 0) return;
-        Vector2 start = NPC.Center + shotDirection * 36f;
-        Dust.NewDust(start, 6, 6, DustID.Electric, shotDirection.X * 2f, shotDirection.Y * 2f);
+        for (int marker = 1; marker <= WarningMarkerCount; marker++)
+        {
+            Vector2 position = NPC.Center + shotDirection * (marker * WarningMarkerSpacing);
+            if (!Collision.CanHitLine(NPC.Center, 1, 1, position, 1, 1)) break;
+            Dust.NewDust(position, 6, 6, DustID.Electric, shotDirection.X * 2f, shotDirection.Y * 2f);
+        }
     }
 
     public override void SendExtraAI(BinaryWriter writer)
