@@ -960,6 +960,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "larva-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_MOONBONE_ONLY") == "1":
                 (save / "moonbone-only.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_ARCHIVE_ECHO_ONLY") == "1":
+                (save / "archive-echo-only.enabled").touch()
         elif pills:
             (save / "pills.enabled").touch()
         elif ammo:
@@ -1388,6 +1390,22 @@ def run(engine, dotnet, package, readers, world):
                 for name, log_name in logs:
                     wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
+        if companions and os.environ.get("XIANXIA_TEST_ARCHIVE_ECHO_ONLY") == "1":
+            roles = ("server", "Reader0", "Reader1")
+            for role in roles[1:]:
+                (root / role / "companion-66.enabled").touch()
+            for role in roles[1:]:
+                wait_for(role, f"Loopback archive echo ready {role}")
+            (root / "server" / "companion-66.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback archive echo warning {role} left")
+                wait_for(role, f"Loopback archive echo dodge {role} rays=3 target=400 observer=400")
+            for role in roles:
+                (root / role / "companion-67.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback archive echo cleanup {role}")
+            print("Verified live Scripture Archive Echo fan and sidestep", flush=True)
+            return
         if companions and os.environ.get("XIANXIA_TEST_MOONBONE_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
             for step, outcome in ((58, "dodge"), (60, "hit"), (62, "wall"), (64, "range")):
