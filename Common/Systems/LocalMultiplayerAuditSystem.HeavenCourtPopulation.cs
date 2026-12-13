@@ -150,6 +150,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             && harvestTarget != null && !HarvestCourtEnemy(harvestTarget, owner)) return;
         if (++courtPopulationTicks < (courtPopulationUnlocked ? CourtUnlockedTicks : CourtBaselineTicks)) return;
         string phase = courtHarvestSampling ? "harvest" : courtPopulationUnlocked ? "unlocked" : "gated";
+        ReportCourtSpawnPressure(phase);
         Report($"Loopback heaven population {phase} ticks={courtPopulationTicks} candidates={courtCandidates} "
             + $"guards={courtGuards} puppets={courtPuppets} peak={courtPeak} npcTicks={courtPopulationSum}");
         if (courtHarvestSampling)

@@ -1494,6 +1494,13 @@ def run(engine, dotnet, package, readers, world):
                 match = re.search(rf"Loopback heaven population {phase} ticks=\d+ candidates=(\d+).*", log)
                 if not match:
                     raise RuntimeError(f"Missing natural heaven court population summary for {phase}")
+                pressure = re.search(rf"Loopback heaven pressure {phase} checks=(\d+) capped=(\d+) searches=(\d+).*", log)
+                if not pressure:
+                    raise RuntimeError(f"Missing natural heaven court spawn pressure for {phase}")
+                checks, capped, searches = map(int, pressure.groups())
+                if checks <= 0 or capped + searches > checks or int(match.group(1)) > searches:
+                    raise RuntimeError(f"Inconsistent natural heaven court spawn pressure for {phase}")
+                print(pressure.group(0), flush=True)
                 print(match.group(0), flush=True)
             if harvest:
                 print(re.search(r"Loopback heaven yield initial=.*", log).group(0), flush=True)
