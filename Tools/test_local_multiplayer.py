@@ -1007,6 +1007,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "monument-placement.enabled").touch()
             if os.environ.get("XIANXIA_TEST_TABLET_GUARD_PUSH") == "1":
                 (save / "tablet-guard-push.enabled").touch()
+                if os.environ.get("XIANXIA_TEST_TABLET_GUARD_WALL") == "1":
+                    (save / "tablet-guard-wall.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_LAMP_VISUAL") == "1":
                 (save / "rare-lamp-visual.enabled").touch()
         elif pills:
@@ -1466,6 +1468,11 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(role, f"Loopback tablet guard ready {role}")
             for role in (*roles[1:], roles[0]):
                 (root / role / "tablet-guard-start.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_TABLET_GUARD_WALL") == "1":
+                wait_for("server", "Loopback tablet guard blocked server active charge")
+                for role in roles[1:]:
+                    wait_for(role, f"Loopback tablet guard blocked {role} no horizontal impulse")
+                (root / "server" / "tablet-guard-open.enabled").touch()
             wait_for("server", "Loopback tablet guard push server charged and completed")
             wait_for("Reader0", "Loopback tablet guard push Reader0 target=True")
             wait_for("Reader1", "Loopback tablet guard push Reader1 target=False")

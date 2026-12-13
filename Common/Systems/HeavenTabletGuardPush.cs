@@ -12,6 +12,7 @@ internal static class HeavenTabletGuardPush
 
     internal static void Send(Player target, Vector2 impulse)
     {
+        ModContent.GetInstance<LocalMultiplayerAuditSystem>().ObserveTabletGuardPush(target);
         var packet = ModContent.GetInstance<global::XianXia.XianXia>().GetPacket();
         packet.Write(Message);
         packet.Write((byte)target.whoAmI);
