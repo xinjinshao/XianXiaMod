@@ -22,6 +22,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private Point? courtPopulationFloor;
     private bool courtPopulationReady, courtPopulationStarted, courtPopulationUnlocked, courtPopulationDone;
     private bool courtHarvestEnabled, courtHarvestSampling;
+    private bool courtRecoveryEnabled, courtRecoverySampling;
     private bool courtPreviousHardmode, courtPreviousPlantera, courtPreviousGolem;
     private int courtPopulationTicks, courtCandidates, courtGuards, courtPuppets, courtPeak, courtPopulationSum;
     private int courtHarvestInitial, courtGuardKills, courtPuppetKills, courtDecrees, courtJade, courtFragments;
@@ -55,6 +56,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 courtPreviousPlantera = NPC.downedPlantBoss;
                 courtPreviousGolem = NPC.downedGolemBoss;
                 courtHarvestEnabled = File.Exists(Path.Combine(Main.SavePath, "heaven-population-harvest.enabled"));
+                courtRecoveryEnabled = File.Exists(Path.Combine(Main.SavePath, "heaven-population-recovery.enabled"));
                 Main.hardMode = NPC.downedPlantBoss = true;
                 NPC.downedGolemBoss = false;
                 NetMessage.SendData(MessageID.WorldData);
@@ -101,7 +103,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (server && !courtPopulationDone
             && File.Exists(Path.Combine(Main.SavePath, "heaven-population-start.enabled"))
             && owner.InModBiome<FallenHeavenPalaceBiome>() && peer.InModBiome<FallenHeavenPalaceBiome>())
-            SampleHeavenCourtPopulation(owner);
+            SampleHeavenCourtPopulation(owner, peer);
 
         if (!File.Exists(Path.Combine(Main.SavePath, "heaven-population-finish.enabled"))) return;
         if (server)
@@ -121,7 +123,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         role = null;
     }
 
-    private void SampleHeavenCourtPopulation(Player owner)
+    private void SampleHeavenCourtPopulation(Player owner, Player peer)
     {
         courtPopulationStarted = true;
         Point floor = courtPopulationFloor.Value;
@@ -146,10 +148,16 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         courtPopulationSum += active;
         courtPeak = Math.Max(courtPeak, active);
+        if (courtRecoverySampling)
+            ReportCourtRecoveryRelief(owner, peer);
         if (courtHarvestSampling && courtPopulationTicks % CourtHarvestInterval == 0
             && harvestTarget != null && !HarvestCourtEnemy(harvestTarget, owner)) return;
-        if (++courtPopulationTicks < (courtPopulationUnlocked ? CourtUnlockedTicks : CourtBaselineTicks)) return;
-        string phase = courtHarvestSampling ? "harvest" : courtPopulationUnlocked ? "unlocked" : "gated";
+        bool clearCapacity = courtRecoveryEnabled && courtPopulationUnlocked && !courtRecoverySampling
+            && CourtReadersAtCapacity();
+        int window = !courtPopulationUnlocked || courtRecoverySampling ? CourtBaselineTicks : CourtUnlockedTicks;
+        if (++courtPopulationTicks < window && !clearCapacity) return;
+        string phase = courtRecoverySampling ? "recovery"
+            : courtHarvestSampling ? "harvest" : courtPopulationUnlocked ? "unlocked" : "gated";
         ReportCourtSpawnPressure(phase);
         Report($"Loopback heaven population {phase} ticks={courtPopulationTicks} candidates={courtCandidates} "
             + $"guards={courtGuards} puppets={courtPuppets} peak={courtPeak} npcTicks={courtPopulationSum}");
@@ -160,9 +168,25 @@ public sealed partial class LocalMultiplayerAuditSystem
             courtPopulationDone = true;
             return;
         }
+        if (courtRecoverySampling)
+        {
+            courtPopulationDone = true;
+            return;
+        }
         if (courtPopulationUnlocked)
         {
-            if (courtHarvestEnabled)
+            if (courtRecoveryEnabled)
+            {
+                if (!clearCapacity)
+                {
+                    FailWipe("Heaven court did not sustain the configured spawn-cap trigger");
+                    return;
+                }
+                ClearCourtBystanders(floor);
+                courtRecoverySampling = true;
+                courtPopulationTicks = courtCandidates = courtGuards = courtPuppets = courtPeak = courtPopulationSum = 0;
+            }
+            else if (courtHarvestEnabled)
             {
                 courtHarvestInitial = active;
                 courtHarvestSampling = true;
@@ -175,6 +199,26 @@ public sealed partial class LocalMultiplayerAuditSystem
         courtPopulationUnlocked = true;
         NPC.downedGolemBoss = true;
         NetMessage.SendData(MessageID.WorldData);
+    }
+
+    private void ClearCourtBystanders(Point floor)
+    {
+        int cleared = 0;
+        foreach (NPC npc in Main.ActiveNPCs)
+        {
+            if (npc.friendly || npc.boss || npc.ModNPC is HeavenTabletGuard or CelestialPuppet
+                || Math.Abs(npc.Center.X - floor.X * 16) > 100 * 16
+                || Math.Abs(npc.Center.Y - floor.Y * 16) > 60 * 16) continue;
+            npc.active = false;
+            NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
+            cleared++;
+        }
+        if (cleared == 0)
+        {
+            FailWipe("Heaven court reached the cap without removable nearby bystanders");
+            return;
+        }
+        Report($"Loopback heaven recovery cleared={cleared} cappedSamples={courtBothCappedSamples}");
     }
 
     private bool HarvestCourtEnemy(NPC npc, Player owner)

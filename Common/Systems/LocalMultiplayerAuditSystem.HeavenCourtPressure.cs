@@ -29,6 +29,10 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int courtRateChecks, courtAtCapacity, courtSearches, courtSpawnPeriodMin = int.MaxValue, courtSpawnPeriodMax;
     private int courtSpawnCapMin = int.MaxValue, courtSpawnCapMax;
     private float courtNearbyNpcPeak;
+    private uint courtPressureTick;
+    private int courtPressureReaders, courtCappedReaders;
+    private int courtBothCappedSamples;
+    private bool courtRecoveryReliefReported;
 
     private bool IsCourtSpawnPlayer(Player player) =>
         role == "server" && companionStep == HeavenCourtPopulationStep && courtPopulationStarted && !courtPopulationDone
@@ -37,8 +41,19 @@ public sealed partial class LocalMultiplayerAuditSystem
     internal void RecordCourtSpawnPressure(Player player, int spawnRate, int maxSpawns)
     {
         if (!IsCourtSpawnPlayer(player)) return;
+        if (courtPressureTick != Main.GameUpdateCount)
+        {
+            courtPressureTick = Main.GameUpdateCount;
+            courtPressureReaders = courtCappedReaders = 0;
+        }
+        int readerBit = 1 << player.whoAmI;
+        courtPressureReaders |= readerBit;
         courtRateChecks++;
-        if (player.nearbyActiveNPCs >= maxSpawns) courtAtCapacity++;
+        if (player.nearbyActiveNPCs >= maxSpawns)
+        {
+            courtAtCapacity++;
+            courtCappedReaders |= readerBit;
+        }
         courtSpawnPeriodMin = Math.Min(courtSpawnPeriodMin, spawnRate);
         courtSpawnPeriodMax = Math.Max(courtSpawnPeriodMax, spawnRate);
         courtSpawnCapMin = Math.Min(courtSpawnCapMin, maxSpawns);
@@ -49,6 +64,21 @@ public sealed partial class LocalMultiplayerAuditSystem
     internal void RecordCourtSpawnSearch(Player player)
     {
         if (IsCourtSpawnPlayer(player)) courtSearches++;
+    }
+
+    private bool CourtReadersAtCapacity()
+    {
+        if (courtPressureTick != Main.GameUpdateCount || courtPressureReaders != 3) return false;
+        courtBothCappedSamples = courtCappedReaders == 3 ? courtBothCappedSamples + 1 : 0;
+        return courtBothCappedSamples >= 180;
+    }
+
+    private void ReportCourtRecoveryRelief(Player owner, Player peer)
+    {
+        if (courtRecoveryReliefReported || courtPressureTick != Main.GameUpdateCount
+            || courtPressureReaders != 3 || courtCappedReaders != 0) return;
+        courtRecoveryReliefReported = true;
+        Report(FormattableString.Invariant($"Loopback heaven recovery below cap ticks={courtPopulationTicks} owner={owner.nearbyActiveNPCs:0.##} peer={peer.nearbyActiveNPCs:0.##}"));
     }
 
     private void ReportCourtSpawnPressure(string phase)
