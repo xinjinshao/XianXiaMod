@@ -6,7 +6,9 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Items.Materials;
 using XianXia.Content.Projectiles;
+using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
 
@@ -91,6 +93,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int companionManaBefore, companionManaCost, companionPreviousSelection;
     private int companionPreviousMana;
     private Item companionPreviousItem;
+    private Item companionCraftedPendant;
     private int companionWorldProgress, companionWorldDeniedFrames;
     private bool companionExpectWorldDenial, companionWorldDenialVerified, companionWorldDenialReported;
     private bool companionExpectSlotDenial, companionSlotDenialVerified, companionMixedAccessory;
@@ -233,12 +236,25 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool furnace = item.ModItem is FurnaceAshSpiritContract;
         NPC target = combat ? PrepareCompanionTarget(local) : null;
         if (combat && (target == null || !companionWallConfirmed && !CompanionPlayersInArena(owner, peer))) return;
+        if (companionStep == 0 && local != null)
+        {
+            if (companionCraftedPendant == null && !CraftCompanionPendant(local, item.type)) return;
+            item = companionCraftedPendant;
+        }
         bool movingTarget = companionStep == LoopbackCompanionTarget.MovingStep;
         if (movingTarget && target != null && System.Math.Abs(target.Center.Y - target.ai[2]) >= 80f)
             companionPatrolObserved = true;
         if (furnace && target != null && target.HasBuff(BuffID.OnFire3)) companionBurnObserved = true;
         if (server && stage == 1 && companionTargetSpawned)
         {
+            if (companionStep == 1)
+            {
+                int forgeX = Main.spawnTileX - 2;
+                for (int x = forgeX; x < forgeX + 2; x++)
+                for (int y = CompanionWallY; y <= CompanionWallY + 3; y++)
+                    Main.tile[x, y].ClearEverything();
+                NetMessage.SendTileSquare(-1, forgeX, CompanionWallY, 2, 4);
+            }
             foreach (NPC fixture in Main.ActiveNPCs)
             {
                 if (!LoopbackCompanionTarget.IsTarget(fixture)) continue;
@@ -391,17 +407,51 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void QueueCompanionInput(Player player, Item item, int missingMana)
     {
+        RememberCompanionInput(player);
+        if (!ReferenceEquals(player.inventory[CompanionHotbarSlot], item))
+            player.inventory[CompanionHotbarSlot] = item.Clone();
+        player.selectedItem = CompanionHotbarSlot;
+        player.manaRegenDelay = 120;
+        player.statMana = player.GetManaCost(player.HeldItem) - missingMana;
+        companionInput = true;
+    }
+
+    private void RememberCompanionInput(Player player)
+    {
         if (companionPreviousItem == null)
         {
             companionPreviousItem = player.inventory[CompanionHotbarSlot];
             companionPreviousSelection = player.selectedItem;
             companionPreviousMana = player.statMana;
         }
-        player.inventory[CompanionHotbarSlot] = item.Clone();
-        player.selectedItem = CompanionHotbarSlot;
-        player.manaRegenDelay = 120;
-        player.statMana = player.GetManaCost(player.HeldItem) - missingMana;
-        companionInput = true;
+    }
+
+    private bool CraftCompanionPendant(Player player, int type)
+    {
+        player.AdjTiles();
+        if (!player.adjTile[ModContent.TileType<ArtifactForgeTile>()]) return false;
+        const int stoneSlot = 8, starSlot = 9;
+        RememberCompanionInput(player);
+        var previous = (player.inventory[stoneSlot], player.inventory[starSlot]);
+        player.inventory[CompanionHotbarSlot] = new Item();
+        player.inventory[stoneSlot] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), 8);
+        player.inventory[starSlot] = new Item(ItemID.FallenStar, 3);
+        try
+        {
+            if (!CraftStarterItem(player, type, CompanionHotbarSlot)) return false;
+            if (!player.inventory[stoneSlot].IsAir || !player.inventory[starSlot].IsAir)
+            {
+                FailWipe("the pendant recipe did not consume the supplied spirit stones and fallen stars");
+                return false;
+            }
+            companionCraftedPendant = player.inventory[CompanionHotbarSlot];
+            Report($"Loopback crafted companion pendant {role} stones=8 stars=3");
+            return true;
+        }
+        finally
+        {
+            (player.inventory[stoneSlot], player.inventory[starSlot]) = previous;
+        }
     }
 
     private static int CompanionWallX => Main.spawnTileX + CompanionWallOffset;
@@ -467,6 +517,25 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (local == null && !companionTargetSpawned)
         {
+            if (companionStep == 0)
+            {
+                int forgeX = Main.spawnTileX - 2;
+                for (int x = forgeX; x < forgeX + 2; x++)
+                for (int y = CompanionWallY; y <= CompanionWallY + 3; y++)
+                {
+                    if (!Main.tile[x, y].HasTile) continue;
+                    FailWipe("the companion crafting fixture needs empty space for the forge");
+                    return null;
+                }
+                for (int x = forgeX; x < forgeX + 2; x++)
+                    Main.tile[x, CompanionWallY + 3].ResetToType(TileID.Stone);
+                if (!WorldGen.PlaceObject(forgeX, CompanionWallY + 2, ModContent.TileType<ArtifactForgeTile>()))
+                {
+                    FailWipe("the companion crafting fixture could not place the forge");
+                    return null;
+                }
+                NetMessage.SendTileSquare(-1, forgeX, CompanionWallY, 2, 4);
+            }
             for (int x = CompanionWallX; x < CompanionWallX + CompanionWallWidth; x++)
             for (int offset = -CompanionWallRadius; offset <= CompanionWallRadius; offset++)
             {

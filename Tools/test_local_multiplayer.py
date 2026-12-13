@@ -1376,6 +1376,9 @@ def run(engine, dotnet, package, readers, world):
             for step, (owner_count, peer_count) in enumerate(expected_counts * 6):
                 for name in roles:
                     (root / name / f"companion-{step}.enabled").touch()
+                if step == 0:
+                    for name in roles[1:]:
+                        wait_for(name, f"Loopback crafted companion pendant {name} stones=8 stars=3")
                 if step in gates:
                     for name in roles:
                         wait_for(name, f"Loopback companion world denied {name} step={step} gate={gates[step]}")
