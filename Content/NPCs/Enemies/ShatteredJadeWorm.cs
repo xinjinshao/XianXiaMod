@@ -18,6 +18,7 @@ public class ShatteredJadeWorm : SpiritTideEligibleEnemy
     private const int DashInterval = 120;
     private const int WarningDuration = 25;
     private int dashWarning;
+    private bool dashWarningActive;
     private Vector2 dashDirection;
     public override void SetStaticDefaults()
     {
@@ -96,6 +97,7 @@ public class ShatteredJadeWorm : SpiritTideEligibleEnemy
                 if (dashWarning == 0)
                 {
                     dashDirection = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX);
+                    dashWarningActive = true;
                     NPC.netUpdate = true;
                 }
                 dashWarning = remaining;
@@ -129,6 +131,7 @@ public class ShatteredJadeWorm : SpiritTideEligibleEnemy
     {
         if (dashWarning > 0) NPC.netUpdate = true;
         dashWarning = 0;
+        dashWarningActive = false;
         dashDirection = Vector2.Zero;
     }
 
@@ -157,6 +160,8 @@ public class ShatteredJadeWorm : SpiritTideEligibleEnemy
         if (remaining > WarningDuration || !float.IsFinite(lengthSquared) || lengthSquared < 0.99f || lengthSquared > 1.01f)
             remaining = 0;
         dashWarning = remaining;
+        // Local visual expiry must not re-enable contact before the authority releases or cancels.
+        dashWarningActive = remaining > 0;
         dashDirection = remaining == 0 ? Vector2.Zero : direction;
         if (sequence != dashSequence)
         {
@@ -166,7 +171,7 @@ public class ShatteredJadeWorm : SpiritTideEligibleEnemy
     }
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot)
-        => global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
+        => !dashWarningActive && global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
 
     public override void ModifyNPCLoot(NPCLoot npcLoot)
     {

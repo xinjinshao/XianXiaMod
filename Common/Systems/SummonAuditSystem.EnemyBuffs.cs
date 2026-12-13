@@ -1118,6 +1118,8 @@ public partial class SummonAuditSystem
                 for (int frame = 95; frame < windup - 1; frame++) worm.AI();
                 check(enemy.ai[0] == windup - 1 && enemy.velocity.X < 3 && enemy.velocity.Y == 0,
                     "native worm completes a fresh windup after sight returns");
+                int wormCooldown = -1;
+                check(!worm.CanHitPlayer(actor, ref wormCooldown), "native worm contact remains disabled on the last warning frame");
                 enemy.netUpdate = false;
                 Vector2 beforeWormDash = actor.Center;
                 actor.Center = enemy.Center - new Vector2(160, 0);
@@ -1127,6 +1129,7 @@ public partial class SummonAuditSystem
                 check(enemy.ai[0] == 0 && Vector2.DistanceSquared(enemy.velocity, new Vector2(9, -2)) < 0.000001f
                     && enemy.netUpdate && packet.ToArray().SequenceEqual(new byte[] { 0, 0, 1, 0 }),
                     "native worm advances the dash event once on its real firing frame");
+                check(worm.CanHitPlayer(actor, ref wormCooldown), "native worm contact resumes when its dash releases");
                 for (int frame = 0; frame < windup - 1; frame++) worm.AI();
                 int targetSlot = enemy.target;
                 var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };

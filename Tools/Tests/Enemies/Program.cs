@@ -972,12 +972,15 @@ using (var packet = new MemoryStream())
 Collision.LineBlocked = false;
 for (int frame = 0; frame < 119; frame++) worm.AI();
 Check(worm.NPC.ai[0] == 119 && worm.NPC.velocity.X < 3, "Worm chases for a full fresh windup after sight returns.");
+int wormCooldown = -1;
+Check(!worm.CanHitPlayer(Main.player[0], ref wormCooldown), "Worm contact is disabled on the final warning frame.");
 Vector2 originalWormTarget = Main.player[0].Center;
 Main.player[0].Center = worm.NPC.Center - new Vector2(100, 0);
 worm.AI();
 Main.player[0].Center = originalWormTarget;
 Check(worm.NPC.ai[0] == 0 && worm.NPC.velocity.X == 9 && worm.NPC.velocity.Y == -2 && Dust.Calls == dust,
     "Server dash triggers without particles on frame 120.");
+Check(worm.CanHitPlayer(Main.player[0], ref wormCooldown), "Worm contact resumes when the dash releases.");
 using(var stream=new MemoryStream()){worm.SendExtraAI(new BinaryWriter(stream));stream.Position=0;Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;var replica=new ShatteredJadeWorm();replica.NPC.velocity=new(9,-2);replica.ReceiveExtraAI(new BinaryReader(stream));Check(Dust.Calls==dust+4,"Client draws synchronized dash event");stream.Position=0;replica.ReceiveExtraAI(new BinaryReader(stream));Check(Dust.Calls==dust+4,"Duplicate state packet does not replay dash particles");replica.NPC.ai[0]=119;replica.AI();Check(replica.NPC.ai[0]==119&&replica.NPC.velocity.X==9,"Client never advances dash or writes velocity");}
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=true;worm.NPC.ai[0]=119;worm.AI();Check(worm.NPC.ai[0]==0&&worm.NPC.velocity.X==0&&worm.NPC.netUpdate,"No target stops horizontal attack and clears timer");
 Main.player[0].dead = false;
@@ -998,6 +1001,13 @@ using (var phase = new MemoryStream())
     Check(phase.GetBuffer()[1] == 25 && Dust.Calls == priorDust + 1
         && Dust.LastPosition == replica.NPC.Center + indicated * 36f && replica.NPC.velocity == Vector2.Zero,
         "The worm replica telegraphs the real upward dash angle without moving.");
+    for (int frame = 0; frame < 30; frame++) replica.AI();
+    Check(!replica.CanHitPlayer(Main.player[0], ref wormCooldown),
+        "An elapsed client countdown does not restore worm contact early.");
+    using var cleared = new BinaryReader(new MemoryStream(new byte[] { phase.GetBuffer()[0], 0 }));
+    replica.ReceiveExtraAI(cleared);
+    Check(replica.CanHitPlayer(Main.player[0], ref wormCooldown),
+        "The authority's cleared warning restores contact without replaying a dash effect.");
 }
 Main.netMode = NetmodeID.Server;
 Main.dedServ = true;
