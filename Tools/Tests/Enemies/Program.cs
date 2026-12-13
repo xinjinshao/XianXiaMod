@@ -1163,6 +1163,28 @@ Main.netMode = NetmodeID.Server;
 Main.player[0].dead = true;
 bat.PostAI();
 Check(bat.NPC.localAI[0] == 0, "No target clears bat timer.");
+Main.player[0].dead = false;
+var walledBat = new TalismanBat();
+walledBat.SetDefaults();
+Main.player[0].Center = walledBat.NPC.Center + Vector2.UnitX * 100;
+int walledRolls = Main.rand.Calls, walledShots = Projectile.Spawns;
+for (int tick = 0; tick < 105; tick++) walledBat.PostAI();
+Check(walledBat.ShotWarningTicks == 15 && Main.rand.Calls == walledRolls + 1,
+    "The bat has already rolled and warned before a new obstruction.");
+Collision.LineBlocked = true;
+for (int tick = 0; tick < 35; tick++) walledBat.PostAI();
+Check(walledBat.ShotWarningTicks == 0 && walledBat.NPC.localAI[0] == 0
+    && Main.rand.Calls == walledRolls + 1 && Projectile.Spawns == walledShots,
+    "A wall placed during the warning cancels the pending shot through its original deadline.");
+Collision.LineBlocked = false;
+Main.player[0].Center = walledBat.NPC.Center - Vector2.UnitX * 100;
+for (int tick = 0; tick < 94; tick++) walledBat.PostAI();
+Check(walledBat.ShotWarningTicks == 0 && Main.rand.Calls == walledRolls + 1 && Projectile.Spawns == walledShots,
+    "Reopening the firing line requires a complete new buildup to the warning.");
+for (int tick = 94; tick < 120; tick++) walledBat.PostAI();
+Check(Main.rand.Calls == walledRolls + 2 && Projectile.Spawns == walledShots + 1
+    && Projectile.LastVelocity == Vector2.UnitX * -5,
+    "The fresh shot uses the reopened target position instead of the cancelled warning direction.");
 Console.WriteLine($"Enemy behavior checks: {checks}.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(0,0);Main.player[1].active=true;Main.player[1].dead=false;var soul=new ArchivedImmortalSoul();soul.SetDefaults();projectiles=Projectile.Spawns;for(int i=0;i<94;i++)soul.PostAI();Check(Projectile.Spawns==projectiles,"Soul waits 95 ticks");soul.PostAI();Check(Projectile.Spawns==projectiles+1,"Valid world-zero position is not mistaken for missing history");

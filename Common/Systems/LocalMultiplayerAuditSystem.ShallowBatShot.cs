@@ -1,4 +1,5 @@
 using System.IO;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
@@ -25,6 +26,58 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool shallowBatWarningSeen, shallowBatBoltSeen;
     private int shallowBatBolt = -1;
     private string shallowBatBoltFile;
+    private bool shallowBatWall, shallowBatWallPlaced, shallowBatWallCancelled, shallowBatWallOpened;
+    private int shallowBatWallFrames;
+
+    private bool CheckShallowBatWall(TalismanBat bat, Player owner, bool server, Point floor)
+    {
+        if (shallowBatWallOpened) return true;
+        const int height = 5;
+        int x = floor.X + 2, top = floor.Y - 6;
+        if (server && !shallowBatWallPlaced && bat.ShotWarningTicks is > 0 and <= 15)
+        {
+            for (int y = top; y < top + height; y++)
+                if (Main.tile[x, y].HasTile || Main.tile[x, y].LiquidAmount != 0)
+                {
+                    FailWipe("The shallow bat wall path requires a dry empty column");
+                    return false;
+                }
+            for (int y = top; y < top + height; y++)
+                WorldGen.PlaceTile(x, y, TileID.Stone, mute: true, forced: true);
+            NetMessage.SendTileSquare(-1, x, top, 1, height);
+            Report($"Loopback shallow bat wall built server remaining={bat.ShotWarningTicks}");
+        }
+        bool solid = true, empty = true;
+        for (int y = top; y < top + height; y++)
+        {
+            Tile tile = Main.tile[x, y];
+            solid &= tile.HasTile && tile.TileType == TileID.Stone;
+            empty &= !tile.HasTile;
+        }
+        if (solid)
+        {
+            shallowBatWallPlaced = true;
+            bool visible = Collision.CanHitLine(bat.NPC.position, bat.NPC.width, bat.NPC.height, owner.position, owner.width, owner.height);
+            if (!shallowBatWallCancelled && !visible && bat.ShotWarningTicks == 0)
+            {
+                shallowBatWallCancelled = true;
+                Report($"Loopback shallow bat wall cancelled {role}");
+            }
+            if (server && ++shallowBatWallFrames >= 35 && shallowBatWallCancelled)
+            {
+                for (int y = top; y < top + height; y++)
+                    WorldGen.KillTile(x, y, noItem: true);
+                NetMessage.SendTileSquare(-1, x, top, 1, height);
+                Report($"Loopback shallow bat wall removed server ticks={shallowBatWallFrames}");
+            }
+        }
+        if (empty && shallowBatWallCancelled)
+        {
+            shallowBatWallOpened = true;
+            Report($"Loopback shallow bat wall opened {role}");
+        }
+        return shallowBatWallOpened;
+    }
 
     private void CheckShallowBatShot(TalismanBat bat, bool server, string shared)
     {
@@ -55,8 +108,13 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     internal void RecordShallowBatShot(NPC parent, Projectile projectile)
     {
-        if (role != "server" || !shallowBatShot || shallowBatBoltFile == null
-            || shallowBatBolt >= 0 || parent.whoAmI != shallowContactSlot) return;
+        if (role != "server" || !shallowBatShot || parent.whoAmI != shallowContactSlot) return;
+        if (shallowBatWallPlaced && !shallowBatWallOpened)
+        {
+            FailWipe("Shallow bat fired while the audit wall was closed");
+            return;
+        }
+        if (shallowBatBoltFile == null || shallowBatBolt >= 0) return;
         shallowBatBolt = projectile.identity;
         File.WriteAllText(shallowBatBoltFile + ".tmp", $"{shallowBatBolt}");
         File.Move(shallowBatBoltFile + ".tmp", shallowBatBoltFile, true);

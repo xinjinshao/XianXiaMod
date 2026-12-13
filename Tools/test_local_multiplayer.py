@@ -1502,7 +1502,7 @@ def run(engine, dotnet, package, readers, world):
             if os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT") == "1":
                 target = os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT_TARGET", "slime")
                 contact_types = {"slime": "WanderingSpiritSlime", "worm": "ShatteredJadeWorm",
-                                 "bat": "TalismanBat", "bat-shot": "TalismanBatBolt"}
+                                 "bat": "TalismanBat", "bat-shot": "TalismanBatBolt", "bat-wall": "TalismanBatBolt"}
                 enemy_name = contact_types.get(target)
                 if enemy_name is None:
                     raise ValueError(f"Unknown shallow contact target: {target!r}")
@@ -1511,7 +1511,14 @@ def run(engine, dotnet, package, readers, world):
                 for role in roles:
                     wait_for(role, f"Loopback shallow contact ready {role} ")
                 (root / "shallow-contact-expose.enabled").touch()
-                if target == "bat-shot":
+                if target == "bat-wall":
+                    wait_for("server", "Loopback shallow bat wall built server remaining=", timeout=180)
+                    for role in roles:
+                        wait_for(role, f"Loopback shallow bat wall cancelled {role}")
+                    wait_for("server", "Loopback shallow bat wall removed server ticks=")
+                    for role in roles:
+                        wait_for(role, f"Loopback shallow bat wall opened {role}")
+                if target in ("bat-shot", "bat-wall"):
                     for role in roles:
                         wait_for(role, f"Loopback shallow bat warning {role} remaining=", timeout=180)
                         wait_for(role, f"Loopback shallow bat bolt {role} id=")

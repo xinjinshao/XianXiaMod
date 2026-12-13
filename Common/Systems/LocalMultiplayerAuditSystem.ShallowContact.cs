@@ -23,12 +23,13 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (shallowContactType == 0)
         {
             string target = File.ReadAllText(Path.Combine(Main.SavePath, "shallow-contact.enabled")).Trim();
-            shallowBatShot = target == "bat-shot";
+            shallowBatShot = target is "bat-shot" or "bat-wall";
+            shallowBatWall = target == "bat-wall";
             shallowContactType = target switch
             {
                 "" or "slime" => ModContent.NPCType<WanderingSpiritSlime>(),
                 "worm" => ModContent.NPCType<ShatteredJadeWorm>(),
-                "bat" or "bat-shot" => ModContent.NPCType<TalismanBat>(),
+                "bat" or "bat-shot" or "bat-wall" => ModContent.NPCType<TalismanBat>(),
                 _ => 0,
             };
             if (shallowContactType == 0)
@@ -100,7 +101,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 shallowContactArmed = true;
             }
         }
-        if (shallowBatShot)
+        if (shallowBatShot && (!shallowBatWall || CheckShallowBatWall((TalismanBat)enemy.ModNPC, owner, server, floor)))
             CheckShallowBatShot((TalismanBat)enemy.ModNPC, server, shared);
         if (peer.statLife != ShallowContactLife)
         {
