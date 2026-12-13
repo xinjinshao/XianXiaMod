@@ -775,6 +775,8 @@ class RewardTests(unittest.TestCase):
                         log.replace("AbyssSpiritLens=1", "AbyssSpiritLens=2"),
                         log.replace("AbyssSpiritLens=1", "AbyssSpiritLens=1,JiaoStormStride=1"),
                         log.replace("SilentTabletDecoration=1", "SilentTabletDecoration=0"),
+                        log.replace("AbyssSpiritLens=1", "AbyssSpiritLens=1,AbyssalStarWombMonument=1"),
+                        log.replace("AbyssSpiritLens=1", "AbyssSpiritLens=1,OldHeavenDaoCoreMonument=1"),
                         log.replace("Reader0", "Reader1", 1)):
                 with self.assertRaises(RuntimeError):
                     verify_catalog(bad, "Reader0")

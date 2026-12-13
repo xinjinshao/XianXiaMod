@@ -49,6 +49,8 @@ def verify_catalog(log, role):
                 raise RuntimeError(f"{role} {bag}: expected {low}..{high} {item}, got {contents}")
         if any(other in items for other, _ in BAG_RULES.values() if other != expert):
             raise RuntimeError(f"{role} {bag}: foreign expert reward")
+        if any(boss_bag.removesuffix("Bag") + "Monument" in items for boss_bag in BAG_RULES):
+            raise RuntimeError(f"{role} {bag}: unexpected Master monument")
     if seen != BAG_RULES.keys():
         raise RuntimeError(f"{role}: missing bags {BAG_RULES.keys() - seen}")
 

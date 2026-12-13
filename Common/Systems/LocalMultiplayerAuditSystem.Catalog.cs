@@ -101,6 +101,12 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"unconsumed bag or overflow {bag.Name}");
             return;
         }
+        if (inventory.Any(item => !item.IsAir && item.ModItem is MasterBossMonument)
+            || Main.item.Any(item => item.active && item.ModItem is MasterBossMonument))
+        {
+            FailWipe($"Unexpected Master monument from {bag.Name} on {role}");
+            return;
+        }
         if (catalogEarnedBags != null)
         {
             // The unopened half stays in the earned bag array while rewards are isolated across rolls.
