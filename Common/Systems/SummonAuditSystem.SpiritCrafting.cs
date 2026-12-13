@@ -206,8 +206,9 @@ public partial class SummonAuditSystem
                 CraftProgressionAuditItem(check, actor, ember);
                 CraftProgressionAuditItem(check, actor, ember);
                 int contractSlot = CraftProgressionAuditItem(check, actor, contract);
-                check(CountSpiritCraftingMaterial(actor, ember) == 0 && actor.inventory[contractSlot].ModItem.CanUseItem(actor),
-                    $"native earned furnace contract consumes both embers and is usable in mode {mode}");
+                check(CountSpiritCraftingMaterial(actor, ember) == 0,
+                    $"native earned furnace contract consumes both embers in mode {mode}");
+                AuditCraftedSpiritFirstUse(check, actor, actor.inventory[contractSlot], slots: 1, mode);
 
                 var data = TileObjectData.GetTileData(forgeTile, 0);
                 for (int dx = 0; dx < data.Width; dx++)
@@ -272,12 +273,16 @@ public partial class SummonAuditSystem
             actor.statMana = cost;
             check(token.ModItem.CanUseItem(actor) && actor.CheckMana(token, pay: true, blockQuickMana: true),
                 $"native crafted {name} can spend its exact mana cost in mode {mode}");
-            token.ModItem.Shoot(actor, new EntitySource_ItemUse_WithAmmo(actor, token, 0), actor.Center, Vector2.Zero,
-                token.shoot, actor.GetWeaponDamage(token), token.knockBack);
+            Shoot();
             check(actor.statMana == 0 && actor.HasBuff(token.buffType)
-                && Main.projectile.Count(shot => shot.active && !previousProjectiles.Contains(shot) && shot.owner == actor.whoAmI
-                    && shot.type == token.shoot && shot.minionSlots == slots && shot.originalDamage == token.damage) == 1,
+                && CountCreatedSpirits() == 1,
                 $"native crafted {name} produces exactly one summon occupying {slots} slots in mode {mode}");
+
+            actor.statMana = cost;
+            check(!token.ModItem.CanUseItem(actor), $"native crafted {name} rejects a duplicate summon with enough mana in mode {mode}");
+            Shoot();
+            check(actor.statMana == cost && CountCreatedSpirits() == 1,
+                $"native crafted {name} duplicate leaves one spirit and preserves mana in mode {mode}");
         }
         finally
         {
@@ -286,6 +291,12 @@ public partial class SummonAuditSystem
             foreach (Projectile shot in Main.ActiveProjectiles)
                 if (!previousProjectiles.Contains(shot)) shot.active = false;
         }
+
+        void Shoot() => token.ModItem.Shoot(actor, new EntitySource_ItemUse_WithAmmo(actor, token, 0), actor.Center, Vector2.Zero,
+            token.shoot, actor.GetWeaponDamage(token), token.knockBack);
+
+        int CountCreatedSpirits() => Main.projectile.Count(shot => shot.active && !previousProjectiles.Contains(shot)
+            && shot.owner == actor.whoAmI && shot.type == token.shoot && shot.minionSlots == slots && shot.originalDamage == token.damage);
     }
 
     private static void AuditEarnedStarAbyssContract(Action<bool, string> check, Player actor, int x, int y, int stones)
@@ -360,8 +371,9 @@ public partial class SummonAuditSystem
                 && CountSpiritCraftingMaterial(actor, ModContent.ItemType<StarCalamityCore>()) == 0
                 && CountSpiritCraftingMaterial(actor, crystal) == crystalsBefore - 8,
                 $"native Star Abyss contract consumes eight crystals and needs no late boss progression in mode {mode}");
-            check(CountSpiritCraftingMaterial(actor, membrane) == membranesBefore - 8 && actor.inventory[contractSlot].ModItem.CanUseItem(actor),
-                $"native earned Star Abyss contract consumes eight membranes and is usable in mode {mode}");
+            check(CountSpiritCraftingMaterial(actor, membrane) == membranesBefore - 8,
+                $"native earned Star Abyss contract consumes eight membranes in mode {mode}");
+            AuditCraftedSpiritFirstUse(check, actor, actor.inventory[contractSlot], slots: 1, mode);
             var data = TileObjectData.GetTileData(cauldronTile, 0);
             for (int dx = 0; dx < data.Width; dx++)
             for (int dy = 0; dy < data.Height; dy++)
@@ -506,8 +518,7 @@ public partial class SummonAuditSystem
             check(actor.inventory[stationSlot].IsAir && actor.adjTile[altarTile],
                 $"native earned Sect Trial Altar is placed and usable in mode {mode}");
             int talismanSlot = CraftProgressionAuditItem(check, actor, talisman);
-            check(actor.inventory[talismanSlot].ModItem.CanUseItem(actor),
-                $"native earned Nascent Soul Clone Talisman is usable in mode {mode}");
+            AuditCraftedSpiritFirstUse(check, actor, actor.inventory[talismanSlot], slots: 1, mode);
             foreach (var (stationType, anchorX) in new[] { (altarTile, x), (forgeTile, x - 2) })
             {
                 var data = TileObjectData.GetTileData(stationType, 0);
@@ -637,8 +648,9 @@ public partial class SummonAuditSystem
                 $"native fallen stars enter the starter character inventory in mode {mode}");
             stars.TurnToAir();
             int pendantSlot = CraftProgressionAuditItem(check, actor, pendant);
-            check(CountSpiritCraftingMaterial(actor, ItemID.FallenStar) == 0 && actor.inventory[pendantSlot].ModItem.CanUseItem(actor),
-                $"native starter pendant uses the picked-up stars and is usable before any boss in mode {mode}");
+            check(CountSpiritCraftingMaterial(actor, ItemID.FallenStar) == 0,
+                $"native starter pendant uses the picked-up stars before any boss in mode {mode}");
+            AuditCraftedSpiritFirstUse(check, actor, actor.inventory[pendantSlot], slots: 1, mode);
             var data = TileObjectData.GetTileData(forgeTile, 0);
             for (int dx = 0; dx < data.Width; dx++)
             for (int dy = 0; dy < data.Height; dy++)
