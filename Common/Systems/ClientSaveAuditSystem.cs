@@ -93,12 +93,29 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
             Mod.Logger.Error($"XianXia cloud probe mismatch at {ticks}: jump={jump}, immune={immune}");
             return false;
         }
+        bool hadDebuff = player.HasBuff(BuffID.Electrified);
+        if (hadDebuff != (ticks == 63))
+        {
+            phase = null;
+            Mod.Logger.Error($"XianXia cloud probe unexpected carried Electrified at {ticks}");
+            return false;
+        }
+        if (hadDebuff) player.ClearBuff(BuffID.Electrified);
+        player.AddBuff(BuffID.Electrified, 120);
+        if (player.HasBuff(BuffID.Electrified) == immune)
+        {
+            phase = null;
+            Mod.Logger.Error($"XianXia cloud probe Electrified application mismatch at {ticks}");
+            return false;
+        }
         switch (ticks)
         {
             case 60: player.armor[4] = new Item(ItemID.CloudinaBottle); break;
             case 61: player.armor[3].TurnToAir(); break;
             case 62: player.armor[4].TurnToAir(); break;
             case 63:
+                player.ClearBuff(BuffID.Electrified);
+                Mod.Logger.Info("XianXia cloud probe Electrified application passed");
                 Mod.Logger.Info("XianXia cloud probe equipment cycle passed");
                 return true;
         }
