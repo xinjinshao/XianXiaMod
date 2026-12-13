@@ -1015,6 +1015,8 @@ def run(engine, dotnet, package, readers, world):
                     (save / "tablet-guard-disconnect.enabled").touch()
             if os.environ.get("XIANXIA_TEST_TABLET_GUARD_PURSUIT") == "1":
                 (save / "tablet-guard-pursuit.enabled").touch()
+                if os.environ.get("XIANXIA_TEST_TABLET_GUARD_PURSUIT_WALL") == "1":
+                    (save / "tablet-guard-pursuit-wall.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_LAMP_VISUAL") == "1":
                 (save / "rare-lamp-visual.enabled").touch()
         elif pills:
@@ -1468,18 +1470,26 @@ def run(engine, dotnet, package, readers, world):
 
         if companions and os.environ.get("XIANXIA_TEST_TABLET_GUARD_PURSUIT") == "1":
             roles = ("server", "Reader0", "Reader1")
+            pursuit_wall = os.environ.get("XIANXIA_TEST_TABLET_GUARD_PURSUIT_WALL") == "1"
             for role in roles:
                 (root / role / "companion-212.enabled").touch()
             for role in roles[1:]:
                 wait_for(role, f"Loopback tablet pursuit ready {role}")
             for role in (*roles[1:], roles[0]):
                 (root / role / "tablet-guard-pursuit-start.enabled").touch()
+            if pursuit_wall:
+                for role in roles:
+                    wait_for(role, f"Loopback tablet pursuit blocked {role} target=0")
+                (root / "server" / "tablet-guard-pursuit-open.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback tablet pursuit opened {role}")
             for role in roles:
                 wait_for(role, f"Loopback tablet pursuit crossed {role} target=0")
             for role in roles:
                 (root / role / "tablet-guard-pursuit-cleanup.enabled").touch()
                 wait_for(role, f"Loopback tablet pursuit cleaned {role}")
-            print("Verified natural Tablet Guard pursuit across a step on both clients", flush=True)
+            obstacle = "after opening a wall" if pursuit_wall else "across a step"
+            print(f"Verified natural Tablet Guard pursuit {obstacle} on both clients", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_TABLET_GUARD_PUSH") == "1":
             roles = ("server", "Reader0", "Reader1")
