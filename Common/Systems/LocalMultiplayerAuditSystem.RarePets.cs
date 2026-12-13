@@ -19,6 +19,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int RarePetRepeat = 154;
     private const int RarePetSwitch = 156;
     private const int RarePetDismiss = 158;
+    private const int RarePetRejoined = 159;
     private int rarePetHotbar = -1;
     private int rarePetOriginalSelection;
     private Item rarePetOriginalItem;
@@ -38,7 +39,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckRarePets(Player owner, Player peer, Player local)
     {
-        if (!rarePetReconnectComplete && companionStep >= RarePetDismiss
+        if (!rarePetReconnectComplete && companionStep >= RarePetRepeat
             && File.Exists(Path.Combine(Main.SavePath, "rare-pet-reconnect.enabled")))
         {
             CheckRarePetReconnect(owner, peer);
@@ -64,6 +65,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 role = null;
             }
+            else if (rarePetReconnectComplete && companionStep == RarePetSummon + 1
+                && File.Exists(Path.Combine(Main.SavePath, "rare-pet-golem-reconnect.enabled")))
+                companionStep = RarePetDismiss;
             else companionStep++;
             return;
         }
@@ -168,7 +172,18 @@ public sealed partial class LocalMultiplayerAuditSystem
             rarePetFrames |= 1 << found.frame;
         }
         if (frame < 40 || previousPetVisible || (found?.type ?? 0) != expected
-            || local != null && usingPet && rarePetFrames != (1 << OwnerBoundVanityPet.AnimationFrames) - 1) return;
+            || local != null && usingPet && rarePetFrames != (1 << OwnerBoundVanityPet.AnimationFrames) - 1)
+        {
+            if (frame == 300)
+            {
+                string buff = local == owner && rarePetItem != null
+                    ? owner.HasBuff(rarePetItem.buffType).ToString() : "unobserved";
+                FailWipe($"Rare pet did not settle on {role} at step {companionStep}: "
+                    + $"expected={expected}, visible={found?.type}, old={previousPetVisible}, frames={rarePetFrames}, "
+                    + $"localOwnerBuff={buff}");
+            }
+            return;
+        }
         if (local == owner && rarePetItem != null
             && (owner.HasBuff(rarePetItem.buffType) != usingPet || rarePetItem.stack != 1))
         {
@@ -183,7 +198,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckRarePetReconnect(Player owner, Player peer)
     {
-        bool vacant = companionStep == RarePetDismiss;
+        bool vacant = companionStep != RarePetRejoined;
         if (!peer.active || owner.active == vacant || !vacant && owner.name != "Reader0") return;
 
         foreach (Projectile pet in Main.ActiveProjectiles)
@@ -196,7 +211,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (++companionPositionFrames < 60) return;
         companionPositionFrames = 0;
         Report($"Loopback rare pet reconnect {role} vacant={vacant} slot={owner.whoAmI}");
-        if (vacant) companionStep++;
+        if (vacant) companionStep = RarePetRejoined;
         else
         {
             rarePetReconnectComplete = true;
