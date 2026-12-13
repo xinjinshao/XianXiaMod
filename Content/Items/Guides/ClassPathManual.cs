@@ -202,7 +202,7 @@ public class ClassPathManual : ModItem
         missing.Select(entry => entry.Type).Where(type =>
             !recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(type)));
 
-    // Only expand the vanilla components used by our station recipes. Requiring the
+    // Only expand known components used by the candidate or its stations. Requiring the
     // forward ingredient avoids suggesting reverse conversions or alternate recycling recipes.
     private static string ComponentGuidance(Player player, Recipe[] recipes, Recipe station,
         (int Type, int Count) deficit, int[] available)
@@ -226,6 +226,7 @@ public class ClassPathManual : ModItem
                 ItemID.OrichalcumAnvil => ItemID.OrichalcumBar,
                 ItemID.AdamantiteForge => ItemID.AdamantiteOre,
                 ItemID.TitaniumForge => ItemID.TitaniumOre,
+                _ when type == ModContent.ItemType<Materials.StarAbyssMembrane>() => ModContent.ItemType<Materials.StarEclipseCrystal>(),
                 _ => 0
             };
             if (input == 0) continue;
@@ -336,6 +337,11 @@ public class ClassPathManual : ModItem
             foreach (int material in ConcreteMissing(recipe, missing).Where(explainedMaterials.Add))
                 foreach (string source in MaterialSources(player, material, false))
                     yield return source;
+            foreach (var deficit in missing.Where(entry => entry.Type == ModContent.ItemType<Materials.StarAbyssMembrane>()))
+            {
+                string component = ComponentGuidance(player, recipes, recipe, deficit, available);
+                if (component.Length > 0) yield return component;
+            }
         }
     }
 

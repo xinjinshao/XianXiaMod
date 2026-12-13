@@ -45,6 +45,7 @@ public partial class SummonAuditSystem
             foreach (var language in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
             {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(language));
+                AuditStarAbyssContractGuidance(check, mod);
                 var sourcePlayer = new Player();
                 int spiritCore = mod.Find<ModItem>("LowGradeSpiritCore").Type;
                 string spiritCoreName = Lang.GetItemNameValue(spiritCore);
@@ -142,6 +143,41 @@ public partial class SummonAuditSystem
             Main.GameMode = previousMode;
             LanguageManager.Instance.SetLanguage(previousCulture);
         }
+    }
+
+    private static void AuditStarAbyssContractGuidance(Action<bool, string> check, Mod mod)
+    {
+        var player = new Player { whoAmI = Main.maxPlayers - 1 };
+        int crystal = mod.Find<ModItem>("StarEclipseCrystal").Type;
+        int membrane = mod.Find<ModItem>("StarAbyssMembrane").Type;
+        int stones = mod.Find<ModItem>("LowGradeSpiritStone").Type;
+        string crystalName = Lang.GetItemNameValue(crystal);
+        string membraneName = Lang.GetItemNameValue(membrane);
+        string stoneName = Lang.GetItemNameValue(stones);
+        string oldCore = Lang.GetItemNameValue(mod.Find<ModItem>("StarCalamityCore").Type);
+        string[] Plan() => ClassPathManual.ChatLines(player, 2, 3).ToArray();
+        string Component(int count, string stock) => Language.GetTextValue("Mods.XianXia.ClassPaths.Component",
+            membraneName, count, $"[i:{crystal}] {crystalName} ×{count * 4}, [i:{stones}] {stoneName} ×{count * 3}",
+            Lang.GetItemNameValue(ItemID.WorkBench), stock);
+        string Missing(int crystals, int spiritStones) => Language.GetTextValue("Mods.XianXia.ClassPaths.InventoryMissing",
+            $"{crystalName} ×{crystals}, {stoneName} ×{spiritStones}");
+
+        player.inventory[0] = new Item(crystal, 16);
+        player.inventory[1] = new Item(stones, 16);
+        player.inventory[2] = new Item(ItemID.HellstoneBar, 10);
+        player.adjTile[ModContent.TileType<Content.Tiles.Stations.AlchemyCauldronTile>()] = true;
+        var empty = Plan();
+        check(empty.Any(line => line.Contains($"{crystalName} ×8") && line.Contains($"{membraneName} ×8"))
+            && empty.All(line => !line.Contains(oldCore)) && empty.Contains(Component(8, Missing(32, 24))),
+            "native Four Paths shows the new recipe and reserves crystals for both the contract and its missing cauldron");
+
+        player.inventory[3] = new Item(membrane, 7);
+        check(Plan().Contains(Component(1, Missing(4, 3))),
+            "native Four Paths expands only the one missing Star Abyss Membrane");
+        player.inventory[3].stack++;
+        check(!Plan().Contains(Component(1, Missing(4, 3))) && !Plan().Contains(Component(8, Missing(32, 24)))
+            && player.inventory[0].stack == 16 && player.inventory[3].stack == 8,
+            "native Four Paths hides the membrane recipe once stocked without consuming any items");
     }
 
     private static void AuditClassWorld(Action<bool, string> check)
