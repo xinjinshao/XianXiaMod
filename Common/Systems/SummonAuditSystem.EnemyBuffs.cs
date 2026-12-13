@@ -1464,6 +1464,15 @@ public partial class SummonAuditSystem
             {
                 if (attacksWithDash)
                 {
+                    Vector2 inRange = actor.Center;
+                    try
+                    {
+                        AuditEnemyWarningPackets(check, actor, enemy, output, windup: 44, warningFrames: 25,
+                            interrupt: () => actor.Center = enemy.Center + new Vector2(641f, 0f));
+                        check(enemy.localAI[0] == 0 && enemy.velocity == Vector2.Zero && NewBolts().Length == 0,
+                            "native Moonbone range exit cancels both parts of the combo");
+                    }
+                    finally { actor.Center = inRange; }
                     AuditEnemyWarningPackets(check, actor, enemy, output, windup: 44, warningFrames: 25,
                         interrupt: PlaceWall);
                     check(enemy.localAI[0] == 0 && NewBolts().Length == 0,

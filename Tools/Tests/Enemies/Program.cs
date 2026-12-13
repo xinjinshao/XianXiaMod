@@ -724,6 +724,24 @@ moon.PostAI();
 Check(Projectile.Spawns == projectiles + 2 && Projectile.LastVelocity == new Vector2(9, 0)
     && moon.NPC.velocity == new Vector2(12, 0), "Moonbone bolt and dash keep the warned direction after a sidestep.");
 Main.player[0].velocity = Vector2.Zero;
+Main.player[0].Center = moon.NPC.Center + new Vector2(640f, 0f);
+for (int frame = 0; frame < 45; frame++) moon.PostAI();
+Check(CopyMoonWarning() == 25, "Moonbone warns at the inclusive attack range boundary.");
+Main.player[0].Center += new Vector2(1f, 0f);
+moon.NPC.netUpdate = false;
+moon.PostAI();
+Check(CopyMoonWarning() == 0 && moon.NPC.localAI[0] == 0 && moon.NPC.netUpdate,
+    "Leaving attack range cancels and synchronizes the active warning.");
+for (int frame = 0; frame < 70; frame++) moon.PostAI();
+Check(Projectile.Spawns == projectiles + 2 && moon.NPC.localAI[0] == 0,
+    "A distant visible target cannot accumulate Moonbone combo buildup.");
+Main.player[0].Center = moon.NPC.Center + new Vector2(-100f, 0f);
+for (int frame = 0; frame < 69; frame++) moon.PostAI();
+Check(CopyMoonWarning() == 1 && Projectile.Spawns == projectiles + 2,
+    "Reentry requires the full buildup and warning before Moonbone can attack.");
+moon.PostAI();
+Check(Projectile.Spawns == projectiles + 3 && Projectile.LastVelocity == new Vector2(-9, 0)
+    && moon.NPC.velocity == new Vector2(-12, 0), "Reentry acquires a fresh attack direction.");
 Console.WriteLine($"Enemy behavior assertions: {checks}.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var guard=new HeavenTabletGuard();guard.SetDefaults();for(int i=0;i<160;i++)guard.PostAI();Check(guard.NPC.localAI[1]==180&&guard.NPC.defense==82&&guard.NPC.netUpdate,"Guard begins synchronized push after 160 ticks");projectiles=Projectile.Spawns;for(int i=0;i<180;i++)guard.PostAI();Check(Projectile.Spawns==projectiles+4&&guard.NPC.defense==54&&guard.NPC.localAI[1]==0,"Push fires four pulses and restores moving defense immediately");

@@ -21,6 +21,7 @@ public class MoonboneCultivator : ModNPC
     private const int BaseDamage = 160;
     private const int AttackInterval = 70;
     private const int WarningDuration = 25;
+    private const float AttackRange = 640f;
     private Player attackTarget;
     private int attackWarning;
     private Vector2 attackDirection;
@@ -95,6 +96,7 @@ public class MoonboneCultivator : ModNPC
             return;
         }
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
+            || Vector2.DistanceSquared(NPC.Center, target.Center) > AttackRange * AttackRange
             || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height)
             || (attackTarget != null && !ReferenceEquals(attackTarget, target)))
         {
