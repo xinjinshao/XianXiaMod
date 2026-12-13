@@ -206,7 +206,7 @@ public class ClassPathManual : ModItem
     // Only expand known components used by the candidate or its stations. Requiring the
     // forward ingredient avoids suggesting reverse conversions or alternate recycling recipes.
     private static string ComponentGuidance(Player player, Recipe[] recipes, Recipe station,
-        (int Type, int Count) deficit, int[] available)
+        (int Type, int Count) deficit, int[] available, HashSet<int> explainedSources = null)
     {
         int groupId = station.acceptedGroups.FirstOrDefault(id =>
             RecipeGroup.recipeGroups[id].ValidItems.Contains(deficit.Type), -1);
@@ -251,6 +251,9 @@ public class ClassPathManual : ModItem
                 }
             }
             steps.Add(step);
+            if (explainedSources != null)
+                foreach (int material in ConcreteMissing(recipe, missing).Where(explainedSources.Add))
+                    steps.AddRange(MaterialSources(player, material, false));
             options.Add(steps);
         }
         if (options.Count == 0) return "";
@@ -340,7 +343,7 @@ public class ClassPathManual : ModItem
                     yield return source;
             foreach (var deficit in missing.Where(entry => entry.Type == ModContent.ItemType<Materials.StarAbyssMembrane>()))
             {
-                string component = ComponentGuidance(player, recipes, recipe, deficit, available);
+                string component = ComponentGuidance(player, recipes, recipe, deficit, available, stationMaterials);
                 if (component.Length > 0) yield return component;
             }
         }

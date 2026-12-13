@@ -205,6 +205,16 @@ public partial class SummonAuditSystem
                 "native Four Paths prioritizes the carried Star Womb bag without consuming either bag");
             player.inventory[0].stack = 16;
             check(!Plan().Contains(carried), "native Four Paths omits the bag hint when the direct and station crystal costs are covered");
+            player.inventory[3].stack = 7;
+            string[] missingComponent = Plan();
+            check(missingComponent.Contains(Component(1, Missing(4, 3))) && missingComponent.Count(line => line == carried) == 1,
+                "native Four Paths shows the carried bag source when only membrane ingredients require more crystals");
+            player.inventory[0].stack = 7;
+            check(Plan().Count(line => line == carried) == 1,
+                "native Four Paths reports the crystal source once when the contract and membrane both need it");
+            player.inventory[0].stack = 20;
+            check(!Plan().Contains(carried) && bag.stack == 1,
+                "native Four Paths omits the crystal source when all three recipe steps can reserve their crystals");
         }
         finally { (Main.netMode, Main.myPlayer, Main.mouseItem) = context; }
     }
