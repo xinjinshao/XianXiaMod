@@ -155,7 +155,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (File.Exists(Path.Combine(root, "companions.enabled")))
         {
             phase = Phase.Companions;
-            companionStep = File.Exists(Path.Combine(root, "archive-soul-only.enabled")) ? CompanionArchiveSoulStep
+            companionStep = File.Exists(Path.Combine(root, "celestial-puppet-only.enabled")) ? CompanionCelestialPuppetStep
+                : File.Exists(Path.Combine(root, "archive-soul-only.enabled")) ? CompanionArchiveSoulStep
                 : File.Exists(Path.Combine(root, "archive-echo-only.enabled")) ? CompanionArchiveEchoStep
                 : File.Exists(Path.Combine(root, "moonbone-only.enabled")) ? CompanionMoonboneStep
                 : File.Exists(Path.Combine(root, "larva-only.enabled")) ? CompanionLarvaStep

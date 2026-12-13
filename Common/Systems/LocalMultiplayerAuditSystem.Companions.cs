@@ -47,6 +47,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int MoonboneMarker = 6196;
     internal const int ArchiveEchoMarker = 6197;
     internal const int ArchiveSoulMarker = 6198;
+    internal const int CelestialPuppetMarker = 6199;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -62,6 +63,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal static bool IsMoonbone(NPC npc) => npc.ModNPC is MoonboneCultivator && npc.ai[3] == MoonboneMarker;
     internal static bool IsArchiveEcho(NPC npc) => npc.ModNPC is ScriptureArchiveEcho && npc.ai[3] == ArchiveEchoMarker;
     internal static bool IsArchiveSoul(NPC npc) => npc.ModNPC is ArchivedImmortalSoul && npc.ai[3] == ArchiveSoulMarker;
+    internal static bool IsCelestialPuppet(NPC npc) => npc.ModNPC is CelestialPuppet && npc.ai[3] == CelestialPuppetMarker;
 
     public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
         IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
@@ -76,7 +78,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
                 npc.velocity = Vector2.Zero;
             return false;
         }
-        if (IsMoonbone(npc) || IsArchiveEcho(npc) || IsArchiveSoul(npc))
+        if (IsMoonbone(npc) || IsArchiveEcho(npc) || IsArchiveSoul(npc) || IsCelestialPuppet(npc))
         {
             npc.noGravity = true;
             npc.damage = 0;
@@ -157,6 +159,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionArchiveSoulStep = 70;
     private const int CompanionArchiveSoulHitStep = 72;
     private const int CompanionArchiveSoulWallStep = 74;
+    private const int CompanionCelestialPuppetStep = 76;
     private int companionSoulMovementFrames, companionSoulWarningFrames;
     private Vector2 companionSoulAim;
     private bool companionSoulBolt, companionSoulCancelled;
@@ -1416,18 +1419,21 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckCompanionLockedAttack(Player owner, Player peer, Player local)
     {
-        bool archiveSoul = companionStep >= CompanionArchiveSoulStep;
+        bool puppet = companionStep >= CompanionCelestialPuppetStep;
+        bool archiveSoul = companionStep >= CompanionArchiveSoulStep && !puppet;
         bool archiveSoulHit = companionStep == CompanionArchiveSoulHitStep;
         bool archiveSoulWall = companionStep == CompanionArchiveSoulWallStep;
-        bool archiveEcho = companionStep >= CompanionArchiveEchoStep && !archiveSoul;
+        bool archiveEcho = companionStep >= CompanionArchiveEchoStep && !archiveSoul && !puppet;
         bool archiveEchoHit = companionStep == CompanionArchiveEchoHitStep;
-        bool moonbone = companionStep >= CompanionMoonboneStep && !archiveEcho && !archiveSoul;
+        bool moonbone = companionStep >= CompanionMoonboneStep && !archiveEcho && !archiveSoul && !puppet;
+        bool resetHealth = moonbone || archiveEcho || archiveSoul || puppet;
         bool moonboneHit = companionStep == CompanionMoonboneHitStep;
         bool moonboneWall = companionStep == CompanionMoonboneWallStep;
         bool moonboneRange = companionStep == CompanionMoonboneRangeStep;
         bool interruptedCombo = moonboneWall || moonboneRange;
-        string enemy = archiveSoul ? "archive soul" : archiveEcho ? "archive echo" : moonbone ? "moonbone" : "larva";
-        bool IsAuditNpc(NPC npc) => archiveSoul ? LoopbackCompanionTarget.IsArchiveSoul(npc)
+        string enemy = puppet ? "celestial puppet" : archiveSoul ? "archive soul" : archiveEcho ? "archive echo" : moonbone ? "moonbone" : "larva";
+        bool IsAuditNpc(NPC npc) => puppet ? LoopbackCompanionTarget.IsCelestialPuppet(npc)
+            : archiveSoul ? LoopbackCompanionTarget.IsArchiveSoul(npc)
             : archiveEcho ? LoopbackCompanionTarget.IsArchiveEcho(npc)
             : moonbone ? LoopbackCompanionTarget.IsMoonbone(npc) : LoopbackCompanionTarget.IsLarva(npc);
         int disorder = ModContent.BuffType<Content.Buffs.SpiritualPressureDisorderBuff>();
@@ -1461,7 +1467,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 PinCompanionPlayer(local, position);
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
-            Report(moonbone || archiveEcho || archiveSoul ? $"Loopback {enemy} cleanup {role} step={companionStep}" : $"Loopback larva cleanup {role}");
+            Report(resetHealth ? $"Loopback {enemy} cleanup {role} step={companionStep}" : $"Loopback larva cleanup {role}");
             if ((moonbone && companionStep < CompanionMoonboneRangeStep)
                 || companionStep == CompanionArchiveEchoStep + 1 || (archiveSoul && companionStep < CompanionArchiveSoulWallStep))
             {
@@ -1513,7 +1519,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             companionReturnPosition ??= local.Center;
             PinCompanionPlayer(local, local == owner ? target : observer);
-            if ((moonbone || archiveEcho || archiveSoul) && companionPositionFrames == 0)
+            if (resetHealth && companionPositionFrames == 0)
             {
                 local.ConsumedLifeCrystals = 15;
                 local.statLife = local.statLifeMax2 = CompanionCultivatorLife;
@@ -1527,7 +1533,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (++companionPositionFrames % 5 == 0)
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             if (companionPositionFrames == 120)
-                Report(moonbone || archiveEcho || archiveSoul ? $"Loopback {enemy} ready {role} step={companionStep}" : $"Loopback larva ready {role}");
+                Report(resetHealth ? $"Loopback {enemy} ready {role} step={companionStep}" : $"Loopback larva ready {role}");
         }
         else
         {
@@ -1538,9 +1544,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (!companionLockedAttackSpawned)
             {
                 int slot = NPC.NewNPC(owner.GetSource_FromThis(), (int)origin.X, (int)origin.Y,
-                    archiveSoul ? ModContent.NPCType<ArchivedImmortalSoul>() : archiveEcho ? ModContent.NPCType<ScriptureArchiveEcho>()
+                    puppet ? ModContent.NPCType<CelestialPuppet>()
+                        : archiveSoul ? ModContent.NPCType<ArchivedImmortalSoul>() : archiveEcho ? ModContent.NPCType<ScriptureArchiveEcho>()
                         : moonbone ? ModContent.NPCType<MoonboneCultivator>() : ModContent.NPCType<StarAbyssLarva>(),
-                    ai3: archiveSoul ? LoopbackCompanionTarget.ArchiveSoulMarker : archiveEcho ? LoopbackCompanionTarget.ArchiveEchoMarker
+                    ai3: puppet ? LoopbackCompanionTarget.CelestialPuppetMarker
+                        : archiveSoul ? LoopbackCompanionTarget.ArchiveSoulMarker : archiveEcho ? LoopbackCompanionTarget.ArchiveEchoMarker
                         : moonbone ? LoopbackCompanionTarget.MoonboneMarker : LoopbackCompanionTarget.LarvaMarker,
                     Target: owner.whoAmI);
                 if (slot >= Main.maxNPCs)
@@ -1549,12 +1557,13 @@ public sealed partial class LocalMultiplayerAuditSystem
                     return;
                 }
                 Main.npc[slot].Center = origin;
+                if (puppet) Main.npc[slot].localAI[1] = 2f;
                 Main.npc[slot].netUpdate = true;
                 companionLockedAttackSpawned = true;
                 return;
             }
         }
-        if ((moonbone || archiveEcho || archiveSoul) && !companionMoonboneClean)
+        if (resetHealth && !companionMoonboneClean)
         {
             if (owner.statLife != CompanionCultivatorLife || peer.statLife != CompanionCultivatorLife
                 || owner.HasBuff(disorder) || peer.HasBuff(disorder)) return;
@@ -1657,7 +1666,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 phase.Position = 0;
                 using var reader = new BinaryReader(phase);
                 if (archiveEcho) reader.ReadByte(); // The shield timer precedes the volley state.
-                if (archiveSoul) phase.Position = 13; // Skip the summon binding prefix.
+                if (archiveSoul || puppet) phase.Position = 13; // Skip the summon binding prefix.
                 byte remaining = reader.ReadByte();
                 if (remaining == 0) return;
                 Vector2 direction = new(reader.ReadSingle(), reader.ReadSingle());
@@ -1688,6 +1697,24 @@ public sealed partial class LocalMultiplayerAuditSystem
                     : archiveSoul && companionSoulRebuilding ? $"Loopback archive soul rebuilt warning {role} up-left"
                     : archiveSoul ? $"Loopback archive soul warning {role} left step={companionStep}"
                     : $"Loopback {enemy} warning {role} left");
+            }
+            if (puppet)
+            {
+                if (owner.statLife < CompanionCultivatorLife || peer.statLife < CompanionCultivatorLife
+                    || owner.HasBuff(disorder) || peer.HasBuff(disorder))
+                {
+                    FailWipe("the celestial puppet audit player took unexpected damage");
+                    return;
+                }
+                if (Vector2.DistanceSquared(owner.Center, right) > 16f * 16f || npc.Center.X > origin.X - 24f) return;
+                if (Vector2.DistanceSquared(npc.velocity, new Vector2(-10f, 0f)) > 0.25f)
+                {
+                    FailWipe($"the celestial puppet did not charge in the warned direction: {npc.velocity}");
+                    return;
+                }
+                Report($"Loopback celestial puppet charge {role} left after target switched right");
+                companionStep++;
+                return;
             }
             if (archiveSoul)
             {
