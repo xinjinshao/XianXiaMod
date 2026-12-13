@@ -7,6 +7,7 @@ using Terraria.ModLoader;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria.GameContent;
 using XianXia.Common.Projectiles;
+using XianXia.Content.Buffs;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Projectiles;
 
@@ -21,6 +22,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int RareTabletRepeat = 158;
     private const int RarePetRejoined = 159;
     private const int RarePetDismiss = 168;
+    private const int SavedRarePetStep = 170;
+    private const int SavedRarePetDismiss = 171;
     private int rarePetHotbar = -1;
     private int rarePetOriginalSelection;
     private Item rarePetOriginalItem;
@@ -28,6 +31,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int rarePetFrames;
     private int rarePetIdentity;
     private bool rarePetReconnectComplete;
+    private string savedRarePet;
+    private int savedRarePetStableFrames;
 
     internal void SetRarePetInput(Player player)
     {
@@ -206,6 +211,45 @@ public sealed partial class LocalMultiplayerAuditSystem
     }
 
     private string RarePetPassSuffix => rarePetReconnectComplete ? " after reconnect" : "";
+
+    private void CheckSavedRarePetJoin(Player owner, Player peer, Player local)
+    {
+        if (!owner.active || owner.dead || !peer.active || peer.dead) return;
+        savedRarePet ??= File.ReadAllText(Path.Combine(Main.SavePath, "saved-rare-pet.enabled"));
+        bool golem = savedRarePet == "golem";
+        int type = golem ? ModContent.ProjectileType<BlackFurnaceIronGolemPetProjectile>()
+            : ModContent.ProjectileType<SmallTabletPetProjectile>();
+        int buff = golem ? ModContent.BuffType<BlackFurnaceIronGolemPetBuff>() : ModContent.BuffType<SmallTabletPetBuff>();
+        bool expectPet = companionStep == SavedRarePetStep;
+        if (!expectPet && local == owner && companionPositionFrames == 0) owner.ClearBuff(buff);
+        companionPositionFrames++;
+
+        Projectile restored = null;
+        foreach (Projectile pet in Main.ActiveProjectiles)
+        {
+            if (pet.ModProjectile is not OwnerBoundVanityPet) continue;
+            if (restored != null || pet.type != type || pet.owner != owner.whoAmI || pet.damage != 0 || pet.hostile || pet.minion)
+            {
+                FailWipe($"Unexpected saved rare pet on {role}: type={pet.type}, owner={pet.owner}");
+                return;
+            }
+            restored = pet;
+        }
+
+        bool ready = expectPet ? restored != null && !restored.hide : restored == null;
+        if (local == owner) ready &= owner.HasBuff(buff) == expectPet;
+        savedRarePetStableFrames = ready ? savedRarePetStableFrames + 1 : 0;
+        if (savedRarePetStableFrames < 30)
+        {
+            if (companionPositionFrames == 600)
+                FailWipe($"Saved rare pet did not settle on {role}: restored={restored != null}, hidden={restored?.hide}");
+            return;
+        }
+        Report($"Loopback saved rare pet {role} {savedRarePet} active={expectPet}");
+        companionPositionFrames = savedRarePetStableFrames = 0;
+        if (expectPet) companionStep++;
+        else role = null;
+    }
 
     private void CheckRarePetReconnect(Player owner, Player peer)
     {

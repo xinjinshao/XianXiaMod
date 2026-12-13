@@ -994,6 +994,9 @@ def run(engine, dotnet, package, readers, world):
                 (save / "rare-vanity-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_PETS_ONLY") == "1":
                 (save / "rare-pets-only.enabled").touch()
+            saved_pet = os.environ.get("XIANXIA_TEST_SAVED_RARE_PET")
+            if saved_pet in ("golem", "tablet"):
+                (save / "saved-rare-pet.enabled").write_text(saved_pet, encoding="ascii")
             if os.environ.get("XIANXIA_TEST_RARE_DECORATIONS_ONLY") == "1":
                 (save / "rare-decorations-only.enabled").touch()
         elif pills:
@@ -1424,6 +1427,16 @@ def run(engine, dotnet, package, readers, world):
                 for name, log_name in logs:
                     wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
+        saved_pet = os.environ.get("XIANXIA_TEST_SAVED_RARE_PET")
+        if companions and saved_pet in ("golem", "tablet"):
+            roles = ("server", "Reader0", "Reader1")
+            for step, active in ((170, True), (171, False)):
+                for role in roles:
+                    (root / role / f"companion-{step}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback saved rare pet {role} {saved_pet} active={active}")
+            print(f"Verified a saved {saved_pet} pet restored automatically and dismissed across a live session", flush=True)
+            return
         if companions and os.environ.get("XIANXIA_TEST_RARE_DECORATIONS_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
             for step in range(160, 167):
