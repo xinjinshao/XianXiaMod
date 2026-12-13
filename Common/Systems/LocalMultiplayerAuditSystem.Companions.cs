@@ -58,6 +58,8 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int TalismanBatMarker = 6206;
     internal const int GardenVineMarker = 6207;
     internal const int GardenVineParentMarker = 6208;
+    internal const int CloudlingMarker = 6209;
+    internal const int CloudlingParentMarker = 6210;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -83,18 +85,26 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal static bool IsGardenVine(NPC npc) => npc.ModNPC is HerbGardenVineSpirit && npc.ai[3] == GardenVineMarker;
     internal static bool IsGardenVineParent(NPC npc) =>
         npc.ModNPC is GreenwoodMedicineKingEcho && npc.ai[3] == GardenVineParentMarker;
+    internal static bool IsCloudling(NPC npc) => npc.ModNPC is TribulationCloudling && npc.ai[3] == CloudlingMarker;
+    internal static bool IsCloudlingParent(NPC npc) => npc.ModNPC is TribulationCloudAvatar && npc.ai[3] == CloudlingParentMarker;
 
     public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
         IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
 
     public override bool PreAI(NPC npc)
     {
-        if (IsGardenVineParent(npc))
+        if (IsGardenVineParent(npc) || IsCloudlingParent(npc))
         {
             npc.velocity = Vector2.Zero;
             npc.damage = 0;
             npc.noGravity = true;
             return false;
+        }
+        if (IsCloudling(npc))
+        {
+            npc.velocity = Vector2.Zero;
+            npc.damage = 0;
+            return npc.ModNPC is TribulationCloudling { HasValidSummonTargetForShot: false };
         }
         if (IsTalismanBat(npc) || IsGardenVine(npc))
         {
@@ -358,6 +368,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
         Player local = server ? null : Main.LocalPlayer;
+        if (companionStep >= CompanionCloudlingStep)
+        {
+            CheckCompanionCloudling(owner, peer, local);
+            return;
+        }
         if (companionStep >= CompanionTalismanBatStep)
         {
             CheckCompanionSpiritBolt(owner, peer, local);

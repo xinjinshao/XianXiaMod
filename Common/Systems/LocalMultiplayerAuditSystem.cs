@@ -155,7 +155,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (File.Exists(Path.Combine(root, "companions.enabled")))
         {
             phase = Phase.Companions;
-            companionStep = File.Exists(Path.Combine(root, "garden-vine-only.enabled")) ? CompanionGardenVineStep
+            companionStep = File.Exists(Path.Combine(root, "cloudling-only.enabled")) ? CompanionCloudlingStep
+                : File.Exists(Path.Combine(root, "garden-vine-only.enabled")) ? CompanionGardenVineStep
                 : File.Exists(Path.Combine(root, "talisman-bat-only.enabled")) ? CompanionTalismanBatStep
                 : File.Exists(Path.Combine(root, "jade-worm-only.enabled")) ? CompanionJadeWormStep
                 : File.Exists(Path.Combine(root, "iron-shard-only.enabled")) ? CompanionIronShardStep
