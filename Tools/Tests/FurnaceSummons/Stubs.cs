@@ -11,7 +11,10 @@ namespace XianXia.Common.Systems {public class HeartDemonStats {public bool IsHe
 namespace Terraria.ID{public static class NetmodeID{public const int MultiplayerClient=1,Server=2;}}
 namespace Terraria.ModLoader{public class ModNPC{public Terraria.NPC NPC=new();public virtual void OnSpawn(Terraria.DataStructures.IEntitySource source){}public virtual bool PreAI()=>true;public virtual bool CheckDead()=>true;public virtual bool PreKill()=>true;public virtual bool? CanBeHitByItem(Terraria.Player player,Terraria.Item item)=>null;public virtual bool? CanBeHitByProjectile(Terraria.Projectile projectile)=>null;public virtual bool CanHitPlayer(Terraria.Player target,ref int cooldownSlot)=>true;public virtual bool CanHitNPC(Terraria.NPC target)=>true;public virtual void SendExtraAI(System.IO.BinaryWriter writer){}public virtual void ReceiveExtraAI(System.IO.BinaryReader reader){}}public static class ModContent{public static int NPCType<T>()=>7;}}
 namespace XianXia.Content.NPCs.Bosses{public partial class BlackFurnaceIronGolem:Terraria.ModLoader.ModNPC{}}
-namespace XianXia.Content.NPCs.Enemies{public partial class IronShardSpirit:Terraria.ModLoader.ModNPC{}}
+namespace XianXia.Content.NPCs.Enemies{public partial class IronShardSpirit:Terraria.ModLoader.ModNPC{
+    internal void WriteDashWarning(System.IO.BinaryWriter writer) => writer.Write((byte)0);
+    internal void ReadDashWarning(System.IO.BinaryReader reader) => reader.ReadByte();
+}}
 
 namespace Terraria.DataStructures{public interface IEntitySource{}public class EntitySource_Parent(object entity):IEntitySource{public object Entity=entity;}public class NaturalSource:IEntitySource{}}
 namespace Terraria.ID{public static class MessageID{public const int SyncNPC=23;}}

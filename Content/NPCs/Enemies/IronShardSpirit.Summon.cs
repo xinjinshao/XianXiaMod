@@ -128,12 +128,15 @@ public partial class IronShardSpirit
 
     public override bool CanHitNPC(NPC target) => !furnaceSummon || (HasFinishedSummonWarning() && HasSynchronizedSummonTarget());
 
+    private bool UsesDashWarning => !furnaceSummon;
+
     public override void SendExtraAI(BinaryWriter writer)
     {
         writer.Write(furnaceSummon);
         writer.Write(parentSlot);
         writer.Write(parentSession);
         writer.Write(remaining);
+        if (UsesDashWarning) WriteDashWarning(writer);
     }
 
     public override void ReceiveExtraAI(BinaryReader reader)
@@ -143,6 +146,7 @@ public partial class IronShardSpirit
         short slot = reader.ReadInt16();
         long session = reader.ReadInt64();
         short lifetime = reader.ReadInt16();
+        if (!bound && !furnaceSummon) ReadDashWarning(reader);
         // Once bound, an entity cannot become natural or adopt another encounter.
         // A client with an unknown (zero) parent session may still receive its first real session.
         if (furnaceSummon && (!bound || (parentSlot >= 0 && slot != parentSlot)

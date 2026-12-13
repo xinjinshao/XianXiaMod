@@ -1159,6 +1159,10 @@ public partial class SummonAuditSystem
                     check(enemy.localAI[0] == 0 && enemy.velocity == priorVelocity,
                         "native stone wall cancels a prepared iron shard swarm dash");
                     RestoreWall();
+                    enemy.ModNPC.PostAI();
+                    AuditEnemyWarningPackets(check, actor, enemy, output, windup: 49, warningFrames: 25,
+                        interrupt: PlaceWall);
+                    RestoreWall();
 
                     for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == windup - 1 && enemy.velocity == priorVelocity,
@@ -1177,7 +1181,7 @@ public partial class SummonAuditSystem
                         enemy.velocity = Vector2.Zero;
                         enemy.netUpdate = false;
                         enemy.ModNPC.PostAI();
-                        check(enemy.localAI[0] == 1 && enemy.velocity == Vector2.Zero && !enemy.netUpdate,
+                        check(enemy.localAI[0] == 1 && enemy.velocity == Vector2.Zero && enemy.netUpdate,
                             "native iron shard cannot spend a prepared swarm dash against a same-slot replacement");
                         for (int frame = 1; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                         check(enemy.localAI[0] == windup - 1 && enemy.velocity == Vector2.Zero,
@@ -1846,7 +1850,7 @@ public partial class SummonAuditSystem
         int timerOffset = authority.ModNPC switch
         {
             ScriptureArchiveEcho => 1,
-            ArchivedImmortalSoul or CelestialPuppet => 13,
+            ArchivedImmortalSoul or CelestialPuppet or IronShardSpirit => 13,
             _ => 0
         };
         int slot = authority.whoAmI;
@@ -1899,7 +1903,7 @@ public partial class SummonAuditSystem
                     check(direction == (actor.Center - authority.Center).SafeNormalize(Vector2.UnitY),
                         "native hawk warning packet carries the actual locked launch direction");
                 }
-                if (authority.ModNPC is StarAbyssLarva or MoonboneCultivator or ScriptureArchiveEcho or ArchivedImmortalSoul or CelestialPuppet)
+                if (authority.ModNPC is StarAbyssLarva or MoonboneCultivator or ScriptureArchiveEcho or ArchivedImmortalSoul or CelestialPuppet or IronShardSpirit)
                 {
                     check(phase.Length == timerOffset + (expected > 0 ? 9 : 1),
                         "native warning sends direction only while active: " + authority.ModNPC.Name);

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 using Microsoft.Xna.Framework;
 
@@ -83,11 +84,21 @@ public partial class IronShardSpirit : SpiritTideEligibleEnemy
 
     public override Color? GetAlpha(Color drawColor) => HasFinishedSummonWarning() ? null : Color.OrangeRed;
 
+    private const int DashInterval = 75;
+    private const int DashWarningDuration = 25;
+    private int dashWarning;
+    private Vector2 dashDirection;
+
     public override void PostAI()
     {
         if (!NPC.active) return;
         NPC.rotation = NPC.velocity.X * 0.04f;
-        if (Main.netMode == NetmodeID.MultiplayerClient) return;
+        if (Main.netMode == NetmodeID.MultiplayerClient)
+        {
+            DrawDashWarning();
+            if (dashWarning > 0) dashWarning--;
+            return;
+        }
         if (!SynchronizeSummonTarget() || !HasFinishedSummonWarning()) return;
         if (!NPC.GetGlobalNPC<global::XianXia.Common.Systems.SpiritTideEnemies>().CanAttack
             || !global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
@@ -95,15 +106,32 @@ public partial class IronShardSpirit : SpiritTideEligibleEnemy
         {
             NPC.localAI[0] = 0f;
             dashTarget = null;
+            ClearDashWarning();
             return;
         }
         if (!ReferenceEquals(dashTarget, target))
         {
             NPC.localAI[0] = 0f;
             dashTarget = target;
+            ClearDashWarning();
         }
-        if (++NPC.localAI[0] < 75f) return;
+        int remaining = DashInterval - (int)++NPC.localAI[0];
+        if (remaining > 0)
+        {
+            if (UsesDashWarning && remaining <= DashWarningDuration)
+            {
+                if (dashWarning == 0)
+                {
+                    dashDirection = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX);
+                    NPC.netUpdate = true;
+                }
+                dashWarning = remaining;
+                DrawDashWarning();
+            }
+            return;
+        }
         NPC.localAI[0] = 0f;
+        if (UsesDashWarning && dashWarning == 0) return;
         float swarmBonus = 1f;
         foreach (NPC other in Main.ActiveNPCs)
         {
@@ -112,9 +140,43 @@ public partial class IronShardSpirit : SpiritTideEligibleEnemy
             swarmBonus += 0.25f;
             if (swarmBonus >= 2f) break;
         }
-        NPC.velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * (11f * swarmBonus);
+        Vector2 direction = UsesDashWarning ? dashDirection : (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX);
+        NPC.velocity = direction * (11f * swarmBonus);
+        ClearDashWarning();
         NPC.rotation = NPC.velocity.X * 0.04f;
         NPC.netUpdate = true;
+    }
+
+    private void DrawDashWarning()
+    {
+        if (Main.dedServ || dashWarning <= 0 || dashWarning % 5 != 0) return;
+        Dust.NewDust(NPC.Center + dashDirection * 32f, 6, 6, DustID.Torch, dashDirection.X * 2f, dashDirection.Y * 2f);
+    }
+
+    private void ClearDashWarning()
+    {
+        if (dashWarning > 0) NPC.netUpdate = true;
+        dashWarning = 0;
+        dashDirection = Vector2.Zero;
+    }
+
+    internal void WriteDashWarning(BinaryWriter writer)
+    {
+        writer.Write((byte)dashWarning);
+        if (dashWarning == 0) return;
+        writer.Write(dashDirection.X);
+        writer.Write(dashDirection.Y);
+    }
+
+    internal void ReadDashWarning(BinaryReader reader)
+    {
+        byte remaining = reader.ReadByte();
+        Vector2 direction = remaining == 0 ? Vector2.Zero : new Vector2(reader.ReadSingle(), reader.ReadSingle());
+        float lengthSquared = direction.LengthSquared();
+        if (remaining > DashWarningDuration || !float.IsFinite(lengthSquared) || lengthSquared < 0.99f || lengthSquared > 1.01f)
+            remaining = 0;
+        dashWarning = remaining;
+        dashDirection = remaining == 0 ? Vector2.Zero : direction;
     }
 
     public override void ModifyNPCLoot(NPCLoot npcLoot)
