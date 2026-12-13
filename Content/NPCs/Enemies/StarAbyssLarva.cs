@@ -22,6 +22,7 @@ public class StarAbyssLarva : ModNPC
     private const int LeapWarningDuration = 25;
     private Player leapTarget;
     private int leapWarning;
+    private Vector2 leapDirection;
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -115,14 +116,22 @@ public class StarAbyssLarva : ModNPC
         else if (NPC.localAI[0] >= LeapWindup)
         {
             NPC.localAI[0] = 0f;
-            Vector2 leap = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 8f;
-            leap.Y -= 4f;
-            NPC.velocity = leap;
-            NPC.localAI[1] = 90f;
-            NPC.netUpdate = true;
+            if (leapWarning > 0)
+            {
+                Vector2 leap = leapDirection * 8f;
+                leap.Y -= 4f;
+                NPC.velocity = leap;
+                NPC.localAI[1] = 90f;
+                NPC.netUpdate = true;
+            }
         }
         int untilLeap = (int)Math.Max(LeapWindup - NPC.localAI[0], NPC.localAI[1]);
-        SetLeapWarning(canSeeTarget && untilLeap <= LeapWarningDuration ? untilLeap : 0);
+        // The recovery branch cannot launch until the frame after it reaches zero.
+        if (untilLeap == 0) untilLeap = 1;
+        int remaining = canSeeTarget && untilLeap is > 0 and <= LeapWarningDuration ? untilLeap : 0;
+        if (remaining > 0 && leapWarning == 0)
+            leapDirection = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX);
+        SetLeapWarning(remaining);
         DrawLeapWarning();
     }
 
@@ -130,20 +139,32 @@ public class StarAbyssLarva : ModNPC
     {
         if ((remaining > 0) != (leapWarning > 0)) NPC.netUpdate = true;
         leapWarning = remaining;
+        if (remaining == 0) leapDirection = Vector2.Zero;
     }
 
     private void DrawLeapWarning()
     {
         if (!Main.dedServ && leapWarning > 0 && leapWarning % 5 == 0)
-            Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.MagicMirror, 0, -1f);
+            Dust.NewDust(NPC.Center + leapDirection * 36f, 6, 6, DustID.MagicMirror, leapDirection.X * 2f, -1f);
     }
 
-    public override void SendExtraAI(BinaryWriter writer) => writer.Write((byte)leapWarning);
+    public override void SendExtraAI(BinaryWriter writer)
+    {
+        writer.Write((byte)leapWarning);
+        if (leapWarning == 0) return;
+        writer.Write(leapDirection.X);
+        writer.Write(leapDirection.Y);
+    }
 
     public override void ReceiveExtraAI(BinaryReader reader)
     {
         byte remaining = reader.ReadByte();
-        if (remaining <= LeapWarningDuration) leapWarning = remaining;
+        Vector2 direction = remaining == 0 ? Vector2.Zero : new Vector2(reader.ReadSingle(), reader.ReadSingle());
+        float lengthSquared = direction.LengthSquared();
+        if (remaining > LeapWarningDuration || !float.IsFinite(lengthSquared) || lengthSquared < 0.99f || lengthSquared > 1.01f)
+            remaining = 0;
+        leapWarning = remaining;
+        leapDirection = remaining == 0 ? Vector2.Zero : direction;
     }
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot)

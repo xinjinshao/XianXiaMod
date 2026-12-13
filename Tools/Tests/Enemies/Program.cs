@@ -598,8 +598,24 @@ Main.netMode = NetmodeID.MultiplayerClient;
 Main.dedServ = false;
 int larvaDust = Dust.Calls;
 larvaObserver.PostAI();
-Check(Dust.Calls == larvaDust + 1 && larvaObserver.NPC.localAI[1] == 0,
-    "A receiving client renders the windup without launching the attack.");
+Check(Dust.Calls == larvaDust + 1 && larvaObserver.NPC.localAI[1] == 0
+    && Dust.LastPosition == larvaObserver.NPC.Center + new Vector2(36, 0),
+    "A receiving client renders the synchronized leap direction without launching the attack.");
+CopyLarvaWarning();
+using (var invalidLarvaWarning = new MemoryStream())
+{
+    using (var writer = new BinaryWriter(invalidLarvaWarning, System.Text.Encoding.UTF8, true))
+    {
+        writer.Write((byte)25);
+        writer.Write(float.NaN);
+        writer.Write(0f);
+    }
+    invalidLarvaWarning.Position = 0;
+    using var reader = new BinaryReader(invalidLarvaWarning);
+    larvaObserver.ReceiveExtraAI(reader);
+}
+larvaObserver.PostAI();
+Check(Dust.Calls == larvaDust + 1, "Malformed synchronized direction clears a stale warning.");
 Main.netMode = NetmodeID.Server;
 Main.dedServ = true;
 Collision.LineBlocked = true;
@@ -616,7 +632,25 @@ Main.dedServ = true;
 Collision.LineBlocked = false;
 for (int frame = 0; frame < 89; frame++) larva.PostAI();
 Check(larva.NPC.localAI[0] == 89 && larva.NPC.localAI[1] == 0, "The larva restarts its full windup after regain of sight.");
-larva.PostAI();Check(larva.NPC.velocity.X==8&&larva.NPC.velocity.Y==-4&&larva.NPC.localAI[1]==90,"Server executes larva leap at 90 ticks");
+Main.player[0].Center = new(-100, 0);
+larva.PostAI();
+Check(larva.NPC.velocity == new Vector2(8, -4) && larva.NPC.localAI[1] == 90,
+    "The larva launches in the warned direction even when the target crosses behind it.");
+var repeatLarva = new StarAbyssLarva();
+repeatLarva.SetDefaults();
+repeatLarva.NPC.localAI[0] = 89;
+repeatLarva.PostAI();
+Check(repeatLarva.NPC.velocity == Vector2.Zero && repeatLarva.NPC.localAI[0] == 0,
+    "A complete buildup without a warning does not launch.");
+for (int frame = 0; frame < 90; frame++) repeatLarva.PostAI();
+Check(repeatLarva.NPC.velocity == new Vector2(-8, -4), "A fresh warning acquires the new direction.");
+Main.player[0].Center = new(100, 0);
+for (int frame = 0; frame < 90; frame++) repeatLarva.PostAI();
+Check(repeatLarva.NPC.localAI[1] == 0 && repeatLarva.NPC.velocity == new Vector2(-8, -4),
+    "The last recovery frame does not launch a second leap.");
+repeatLarva.PostAI();
+Check(repeatLarva.NPC.velocity == new Vector2(8, -4) && repeatLarva.NPC.localAI[1] == 90,
+    "The next leap uses the direction acquired during its own warning.");
 Main.player[0].Center=new(30,0);Main.player[0].velocity=new(10,0);int buffs=Main.player[0].Buffs;larva.PostAI();Check(Main.player[0].Buffs==buffs+1&&Main.player[0].velocity.X==10,"Larva slow uses native buff rather than player velocity mutation");Main.player[0].Center=new(40,0);larva.PostAI();Check(Main.player[0].Buffs==buffs+1,"Slow excludes 40px boundary");
 Main.player[0].Center = new(32, 0);
 Collision.LineBlocked = true;
