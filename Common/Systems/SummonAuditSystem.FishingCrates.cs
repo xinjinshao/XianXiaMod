@@ -769,6 +769,41 @@ public partial class SummonAuditSystem
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
             check(actor.InModBiome<TBiome>() && crate.CanRightClick(),
                 $"native pond activates the constructed biome and unlocks its crate with world generation disabled: {crate.Name}");
+            if (crate is StarAbyssFishingCrate)
+            {
+                var enemy = ModContent.GetInstance<Content.NPCs.Enemies.StarEclipsedCultivator>();
+                var spawn = new NPCSpawnInfo { Player = actor };
+                Tile edge = Main.tile[x + 9, y + (requiredTiles - 1) / 10];
+                bool originalHardMode = Main.hardMode;
+                try
+                {
+                    Main.hardMode = false;
+                    check(enemy.SpawnChance(spawn) == 0f && !crate.CanRightClick(),
+                        "native Star Abyss pond cannot yield its enemy or open its crate before Hardmode");
+                    Main.hardMode = true;
+                    check(!NPC.downedPlantBoss && enemy.SpawnChance(spawn) > 0f && crate.CanRightClick(),
+                        "native Hardmode pond admits the Star Eclipsed Cultivator and its fishing crate before Plantera");
+
+                    edge.ClearTile();
+                    actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
+                    LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
+                    check(!actor.InModBiome<StarAbyssRiftBiome>() && enemy.SpawnChance(spawn) == 0f,
+                        "native Star Abyss pond one tile below the threshold cannot spawn the crystal source");
+
+                    edge.ResetToType((ushort)ModContent.TileType<Content.Tiles.StarAbyssCrystalTile>());
+                    actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
+                    LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
+                    check(actor.InModBiome<StarAbyssRiftBiome>() && enemy.SpawnChance(spawn) > 0f,
+                        "native mixed natural and constructed Star Abyss tiles restore the crystal source at the threshold");
+                }
+                finally
+                {
+                    Main.hardMode = originalHardMode;
+                    edge.ResetToType((ushort)tileType);
+                    actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
+                    LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
+                }
+            }
             if (starterGear)
                 AuditStarterFishingHabitatRecovery<TBiome>(check, actor, x, y, tileType, crateType);
             Main.netMode = NetmodeID.SinglePlayer;
