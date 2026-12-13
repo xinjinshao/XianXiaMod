@@ -182,6 +182,14 @@ public partial class SummonAuditSystem
                                 "Mods.XianXia.ClassPaths.BossMaterialCarriedBag", Lang.GetItemNameValue(reward), Lang.GetItemNameValue(bag)),
                                 $"native For the Worthy progression guide identifies the bag received from defeating {name}");
 
+                        bool starContract = name == "AbyssalStarWomb";
+                        string starBagHint = starContract ? Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialCarriedBag",
+                            Lang.GetItemNameValue(reward), Lang.GetItemNameValue(bag)) : "";
+                        if (starContract)
+                            check(ClassPathManual.ChatLines(receiver, 2, 3).Count(line => line == starBagHint) == 1
+                                && CountSpiritCraftingMaterial(receiver, reward) == 0,
+                                $"native Star Abyss summon guide points to the actual received bag before opening: {gameMode}/{peer}/{full}");
+
                         // Exercise the inventory hook in isolation after the client decode and pickup.
                         Main.netMode = NetmodeID.SinglePlayer;
                         Main.mouseItem = new Item();
@@ -195,6 +203,25 @@ public partial class SummonAuditSystem
                         int rewardCount = Main.item.Take(Main.maxItems).Where(item => item.active && item.type == reward).Sum(item => item.stack);
                         check(rewardCount >= minReward && rewardCount <= maxReward,
                             $"native received bag grants the expected progression reward: {name}/{gameMode}/{peer}/{full}/{rewardCount}");
+                        if (starContract)
+                        {
+                            // Other bag rewards may occupy the slot vacated by the bag.
+                            if (full) receiver.inventory[1].TurnToAir();
+                            foreach (Item drop in Main.item.Take(Main.maxItems).Where(item => item.active && item.type == reward))
+                            {
+                                Item overflow = receiver.GetItem(receiver.whoAmI, drop.Clone(),
+                                    GetItemSettings.InventoryEntityToPlayerInventorySettings);
+                                check(overflow.IsAir, $"native Star Womb bag crystals fit after opening: {gameMode}/{peer}/{full}");
+                                drop.TurnToAir();
+                            }
+                            var candidateRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled
+                                && recipe.createItem.type == ClassPathManual.Candidate(2, 3));
+                            string remaining = ClassPathManual.InventoryGuidance(receiver, candidateRecipe);
+                            check(CountSpiritCraftingMaterial(receiver, reward) == rewardCount
+                                && !remaining.Contains(Lang.GetItemNameValue(reward))
+                                && !ClassPathManual.ChatLines(receiver, 2, 3).Contains(starBagHint),
+                                $"native Star Abyss guide clears the opened bag suggestion and the direct crystal deficit after pickup: {gameMode}/{peer}/{full}");
+                        }
                         if (currentWorldOnly && name == "OldHeavenDaoCore")
                         {
                             int tablet = mod.Find<ModItem>("SilentTabletDecoration").Type;
