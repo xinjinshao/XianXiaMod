@@ -1003,6 +1003,24 @@ Check(worm.NPC.ai[0] == 0 && worm.NPC.velocity.X == 9 && worm.NPC.velocity.Y == 
 Check(worm.CanHitPlayer(Main.player[0], ref wormCooldown), "Worm contact resumes when the dash releases.");
 Check(worm.DashWarningTicks == 0 && worm.DashSequence == 1,
     "Releasing the worm dash clears the warning and advances the synchronized sequence once.");
+var walledWorm = new ShatteredJadeWorm();
+walledWorm.SetDefaults();
+for (int frame = 0; frame < 105; frame++) walledWorm.AI();
+Check(walledWorm.DashWarningTicks == 15, "The worm has a visible warning before a new obstruction.");
+Collision.LineBlocked = true;
+for (int frame = 0; frame < 35; frame++) walledWorm.AI();
+Check(walledWorm.DashWarningTicks == 0 && walledWorm.DashSequence == 0 && walledWorm.NPC.ai[0] == 0,
+    "The obstruction cancels the real warning and prevents release through the original deadline.");
+Collision.LineBlocked = false;
+for (int frame = 0; frame < 94; frame++) walledWorm.AI();
+Check(walledWorm.DashWarningTicks == 0 && walledWorm.DashSequence == 0,
+    "Restoring sight requires a fresh charge before the warning.");
+walledWorm.AI();
+Check(walledWorm.DashWarningTicks == 25 && walledWorm.DashSequence == 0,
+    "The fresh warning begins on the ninety-fifth visible update.");
+for (int frame = 0; frame < 25; frame++) walledWorm.AI();
+Check(walledWorm.DashSequence == 1 && walledWorm.DashWarningTicks == 0,
+    "Only the fresh warning releases a synchronized dash.");
 using(var stream=new MemoryStream()){worm.SendExtraAI(new BinaryWriter(stream));stream.Position=0;Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;var replica=new ShatteredJadeWorm();replica.NPC.velocity=new(9,-2);replica.ReceiveExtraAI(new BinaryReader(stream));Check(Dust.Calls==dust+4,"Client draws synchronized dash event");stream.Position=0;replica.ReceiveExtraAI(new BinaryReader(stream));Check(Dust.Calls==dust+4,"Duplicate state packet does not replay dash particles");replica.NPC.ai[0]=119;replica.AI();Check(replica.NPC.ai[0]==119&&replica.NPC.velocity.X==9,"Client never advances dash or writes velocity");}
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=true;worm.NPC.ai[0]=119;worm.AI();Check(worm.NPC.ai[0]==0&&worm.NPC.velocity.X==0&&worm.NPC.netUpdate,"No target stops horizontal attack and clears timer");
 Main.player[0].dead = false;

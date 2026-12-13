@@ -137,7 +137,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (server)
         {
             if (shallowBatImpact && shallowBatWallPlaced)
-                RemoveShallowBatWall(floor);
+                RemoveShallowAuditWall(ShallowBatWallX(floor), ShallowBatWallTop(floor));
             SpiritTideEnemies.InspectSpawnCandidate = null;
             Main.hardMode = courtPreviousHardmode;
             NPC.downedPlantBoss = courtPreviousPlantera;

@@ -28,11 +28,12 @@ public sealed partial class LocalMultiplayerAuditSystem
             shallowBatWall = target == "bat-wall";
             shallowBatImpact = target == "bat-impact";
             shallowBatDodge = target == "bat-dodge";
-            shallowWormDash = target == "worm-dash";
+            shallowWormDash = target is "worm-dash" or "worm-wall";
+            shallowWormWall = target == "worm-wall";
             shallowContactType = target switch
             {
                 "" or "slime" => ModContent.NPCType<WanderingSpiritSlime>(),
-                "worm" or "worm-dash" => ModContent.NPCType<ShatteredJadeWorm>(),
+                "worm" or "worm-dash" or "worm-wall" => ModContent.NPCType<ShatteredJadeWorm>(),
                 "bat" or "bat-shot" or "bat-wall" or "bat-impact" or "bat-dodge" => ModContent.NPCType<TalismanBat>(),
                 _ => 0,
             };
@@ -79,7 +80,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!enemy.active || enemy.type != shallowContactType) return;
         bool exposed = File.Exists(Path.Combine(shared, "shallow-contact-expose.enabled"));
         if (shallowWormDash)
-            PositionShallowWorm((ShatteredJadeWorm)enemy.ModNPC, owner, local, floor, exposed);
+            PositionShallowWorm((ShatteredJadeWorm)enemy.ModNPC, owner, peer, local, floor, exposed);
         if (shallowBatShot)
         {
             enemy.Center = new Vector2((floor.X + (shallowBatDodge ? 1 : 4)) * 16 + 8,
@@ -115,8 +116,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 shallowContactArmed = true;
             }
         }
-        if (shallowWormDash)
-            ObserveShallowWormDash((ShatteredJadeWorm)enemy.ModNPC, owner);
+        if (shallowWormDash && (!shallowWormWall || CheckShallowWormWall((ShatteredJadeWorm)enemy.ModNPC, owner, server, floor)))
+            ObserveShallowWormDash((ShatteredJadeWorm)enemy.ModNPC, owner, server);
         if (shallowBatShot && (!shallowBatWall || CheckShallowBatWall((TalismanBat)enemy.ModNPC, owner, server, floor)))
             CheckShallowBatShot((TalismanBat)enemy.ModNPC, owner, server, shared);
         if (shallowBatDodge)

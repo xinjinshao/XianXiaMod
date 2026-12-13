@@ -42,37 +42,35 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int shallowBatDodgeStable, shallowBatDodgeMoveTicks;
     private Vector2 shallowBatDodgeOrigin, shallowBatDodgeDirection;
 
-    private const int ShallowBatWallHeight = 5;
+    private const int ShallowAuditWallHeight = 5;
     private static int ShallowBatWallX(Point floor) => floor.X + 2;
     private static int ShallowBatWallTop(Point floor) => floor.Y - 6;
 
-    private bool PlaceShallowBatWall(Point floor)
+    private bool PlaceShallowAuditWall(int x, int top)
     {
-        int x = ShallowBatWallX(floor), top = ShallowBatWallTop(floor);
-        for (int y = top; y < top + ShallowBatWallHeight; y++)
+        for (int y = top; y < top + ShallowAuditWallHeight; y++)
             if (Main.tile[x, y].HasTile || Main.tile[x, y].LiquidAmount != 0)
             {
-                FailWipe("The shallow bat wall path requires a dry empty column");
+                FailWipe("The shallow audit wall path requires a dry empty column");
                 return false;
             }
-        for (int y = top; y < top + ShallowBatWallHeight; y++)
+        for (int y = top; y < top + ShallowAuditWallHeight; y++)
             WorldGen.PlaceTile(x, y, TileID.Stone, mute: true, forced: true);
-        NetMessage.SendTileSquare(-1, x, top, 1, ShallowBatWallHeight);
+        NetMessage.SendTileSquare(-1, x, top, 1, ShallowAuditWallHeight);
         return true;
     }
 
-    private static void RemoveShallowBatWall(Point floor)
+    private static void RemoveShallowAuditWall(int x, int top)
     {
-        int x = ShallowBatWallX(floor), top = ShallowBatWallTop(floor);
-        for (int y = top; y < top + ShallowBatWallHeight; y++)
+        for (int y = top; y < top + ShallowAuditWallHeight; y++)
             WorldGen.KillTile(x, y, noItem: true);
-        NetMessage.SendTileSquare(-1, x, top, 1, ShallowBatWallHeight);
+        NetMessage.SendTileSquare(-1, x, top, 1, ShallowAuditWallHeight);
     }
 
     private static bool HasShallowBatWall(Point floor)
     {
         int x = ShallowBatWallX(floor), top = ShallowBatWallTop(floor);
-        for (int y = top; y < top + ShallowBatWallHeight; y++)
+        for (int y = top; y < top + ShallowAuditWallHeight; y++)
             if (!Main.tile[x, y].HasTile || Main.tile[x, y].TileType != TileID.Stone)
                 return false;
         return true;
@@ -84,11 +82,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         int x = ShallowBatWallX(floor), top = ShallowBatWallTop(floor);
         if (server && !shallowBatWallPlaced && bat.ShotWarningTicks is > 0 and <= 15)
         {
-            if (!PlaceShallowBatWall(floor)) return false;
+            if (!PlaceShallowAuditWall(x, top)) return false;
             Report($"Loopback shallow bat wall built server remaining={bat.ShotWarningTicks}");
         }
         bool solid = true, empty = true;
-        for (int y = top; y < top + ShallowBatWallHeight; y++)
+        for (int y = top; y < top + ShallowAuditWallHeight; y++)
         {
             Tile tile = Main.tile[x, y];
             solid &= tile.HasTile && tile.TileType == TileID.Stone;
@@ -105,7 +103,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (server && ++shallowBatWallFrames >= 35 && shallowBatWallCancelled)
             {
-                RemoveShallowBatWall(floor);
+                RemoveShallowAuditWall(x, top);
                 Report($"Loopback shallow bat wall removed server ticks={shallowBatWallFrames}");
             }
         }
@@ -138,7 +136,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     FailWipe("The shallow bolt passed the planned wall before placement");
                     return;
                 }
-                if (!PlaceShallowBatWall(floor)) return;
+                if (!PlaceShallowAuditWall(ShallowBatWallX(floor), ShallowBatWallTop(floor))) return;
                 shallowBatWallPlaced = true;
                 Report($"Loopback shallow bat impact wall server id={bolt.identity} lifetime={bolt.timeLeft}");
             }
@@ -159,7 +157,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         int edge = (ShallowBatWallX(floor) + 1) * 16;
         if (!HasShallowBatWall(floor) || System.Math.Abs(bolt.position.X - edge) > 6
             || bolt.Center.Y < ShallowBatWallTop(floor) * 16
-            || bolt.Center.Y >= (ShallowBatWallTop(floor) + ShallowBatWallHeight) * 16)
+            || bolt.Center.Y >= (ShallowBatWallTop(floor) + ShallowAuditWallHeight) * 16)
         {
             FailWipe("Shallow bat bolt collided outside the audit wall");
             return;
