@@ -151,6 +151,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionMoonboneWallStep = 62;
     private const int CompanionMoonboneRangeStep = 64;
     private const int CompanionArchiveEchoStep = 66;
+    private const int CompanionArchiveEchoHitStep = 68;
     private Vector2 companionEchoAim;
     private int companionEchoRays, companionEchoVolleys, companionEchoShieldFrames;
     private bool companionEchoPastLane;
@@ -1405,6 +1406,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void CheckCompanionLockedAttack(Player owner, Player peer, Player local)
     {
         bool archiveEcho = companionStep >= CompanionArchiveEchoStep;
+        bool archiveEchoHit = companionStep == CompanionArchiveEchoHitStep;
         bool moonbone = companionStep >= CompanionMoonboneStep && !archiveEcho;
         bool moonboneHit = companionStep == CompanionMoonboneHitStep;
         bool moonboneWall = companionStep == CompanionMoonboneWallStep;
@@ -1443,13 +1445,15 @@ public sealed partial class LocalMultiplayerAuditSystem
                 PinCompanionPlayer(local, position);
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
-            Report(moonbone ? $"Loopback moonbone cleanup {role} step={companionStep}" : $"Loopback {enemy} cleanup {role}");
-            if (moonbone && companionStep < CompanionMoonboneRangeStep)
+            Report(moonbone || archiveEcho ? $"Loopback {enemy} cleanup {role} step={companionStep}" : $"Loopback larva cleanup {role}");
+            if ((moonbone && companionStep < CompanionMoonboneRangeStep) || companionStep == CompanionArchiveEchoStep + 1)
             {
                 companionMoonboneBolt = companionMoonboneDash = companionMoonbonePastLane = companionMoonboneClean = false;
                 companionMoonboneCancelled = companionMoonboneBlockedVerified = companionMoonboneFreshWarning = false;
                 companionMoonboneWarningFrames = companionMoonboneRebuildFrames = 0;
                 companionLockedAttackSpawned = companionLockedAttackWarned = false;
+                companionEchoRays = companionEchoVolleys = companionEchoShieldFrames = 0;
+                companionEchoPastLane = false;
                 companionPositionFrames = 0;
                 companionStep++;
             }
@@ -1463,7 +1467,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool beginReturn = moonboneRange && companionMoonboneBlockedVerified && !companionMoonboneReturning
             && File.Exists(Path.Combine(Main.SavePath, "moonbone-reenter-range.enabled"));
         if (beginReturn) companionMoonboneReturning = true;
-        Vector2 target = companionLockedAttackWarned && !moonboneHit && !interruptedCombo ? right : left;
+        Vector2 target = companionLockedAttackWarned && !moonboneHit && !interruptedCombo && !archiveEchoHit ? right : left;
         if (moonboneRange && companionMoonboneWarningFrames >= 6 && !companionMoonboneReturning)
             target = outside;
         if (companionLarvaLeapt)
@@ -1493,7 +1497,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (++companionPositionFrames % 5 == 0)
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             if (companionPositionFrames == 120)
-                Report(moonbone ? $"Loopback moonbone ready {role} step={companionStep}" : $"Loopback {enemy} ready {role}");
+                Report(moonbone || archiveEcho ? $"Loopback {enemy} ready {role} step={companionStep}" : $"Loopback larva ready {role}");
         }
         else
         {
@@ -1618,10 +1622,20 @@ public sealed partial class LocalMultiplayerAuditSystem
                         if (ray == 0 && bolt.Center.X < left.X - 32f) companionEchoPastLane = true;
                     }
                 }
-                if (owner.statLife < CompanionCultivatorLife || peer.statLife < CompanionCultivatorLife
-                    || owner.HasBuff(disorder) || peer.HasBuff(disorder))
+                bool targetHurt = owner.statLife < CompanionCultivatorLife;
+                bool targetDebuffed = owner.HasBuff(disorder);
+                if (peer.statLife < CompanionCultivatorLife || peer.HasBuff(disorder)
+                    || (!archiveEchoHit && (targetHurt || targetDebuffed)))
                 {
                     FailWipe("the archive echo hit a player outside the warned fan");
+                    return;
+                }
+                if (archiveEchoHit)
+                {
+                    if (companionEchoRays != 7 || !targetHurt || !targetDebuffed
+                        || Vector2.DistanceSquared(owner.Center, left) > 16f * 16f) return;
+                    Report($"Loopback archive echo hit {role} rays=3 target={owner.statLife} debuff=True observer={peer.statLife}");
+                    companionStep++;
                     return;
                 }
                 if (companionEchoVolleys == 3) return;
