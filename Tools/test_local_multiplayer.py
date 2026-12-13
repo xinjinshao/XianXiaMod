@@ -1402,13 +1402,15 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(role, f"Loopback celestial puppet ready {role} step=76")
             (root / "server" / "companion-76.enabled").touch()
             for role in roles:
+                wait_for(role, f"Loopback celestial puppet dash {role} left")
+                wait_for(role, f"Loopback celestial puppet jump and bolt {role}")
                 wait_for(role, f"Loopback celestial puppet warning {role} left")
                 wait_for(role, f"Loopback celestial puppet charge {role} left after target switched right")
             for role in roles:
                 (root / role / "companion-77.enabled").touch()
             for role in roles:
                 wait_for(role, f"Loopback celestial puppet cleanup {role} step=77")
-            print("Verified live Celestial Puppet warning and locked charge", flush=True)
+            print("Verified live Celestial Puppet dash, jumping shot, and locked charge", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_ARCHIVE_SOUL_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")

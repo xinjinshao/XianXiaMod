@@ -82,6 +82,12 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
         {
             npc.noGravity = true;
             npc.damage = 0;
+            if (IsCelestialPuppet(npc) && npc.velocity.LengthSquared() < 90f
+                && (npc.Center.X <= Main.spawnTileX * 16 - 40f || npc.Center.Y <= (Main.spawnTileY - 70) * 16 - 40f))
+            {
+                if (npc.Center.X <= Main.spawnTileX * 16 - 40f) npc.velocity.X = 0f;
+                if (npc.Center.Y <= (Main.spawnTileY - 70) * 16 - 40f) npc.velocity.Y = 0f;
+            }
             return false;
         }
         if (IsCultivator(npc))
@@ -160,6 +166,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionArchiveSoulHitStep = 72;
     private const int CompanionArchiveSoulWallStep = 74;
     private const int CompanionCelestialPuppetStep = 76;
+    private bool companionPuppetDash, companionPuppetJump, companionPuppetBolt;
+    private Vector2 companionPuppetAim, companionPuppetChargeOrigin;
     private int companionSoulMovementFrames, companionSoulWarningFrames;
     private Vector2 companionSoulAim;
     private bool companionSoulBolt, companionSoulCancelled;
@@ -1489,6 +1497,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
         Vector2 left = origin - new Vector2(112f, 0f), right = origin + new Vector2(112f, 0f);
+        if (puppet) left = origin + new Vector2(-176f, companionPuppetJump ? 72f : 0f);
         if (archiveSoul && !companionLockedAttackWarned)
         {
             float movement = System.Math.Min(companionSoulMovementFrames, 70) - 45f;
@@ -1557,7 +1566,6 @@ public sealed partial class LocalMultiplayerAuditSystem
                     return;
                 }
                 Main.npc[slot].Center = origin;
-                if (puppet) Main.npc[slot].localAI[1] = 2f;
                 Main.npc[slot].netUpdate = true;
                 companionLockedAttackSpawned = true;
                 return;
@@ -1603,6 +1611,22 @@ public sealed partial class LocalMultiplayerAuditSystem
         foreach (NPC npc in Main.ActiveNPCs)
         {
             if (!IsAuditNpc(npc)) continue;
+            if (puppet && !companionLockedAttackWarned)
+            {
+                if (!companionPuppetDash && Vector2.DistanceSquared(npc.velocity, new Vector2(-7f, 0f)) < 0.1f
+                    && npc.Center.X < origin.X - 8f)
+                {
+                    companionPuppetDash = true;
+                    Report($"Loopback celestial puppet dash {role} left");
+                }
+                if (npc.velocity.Y <= -7.5f) companionPuppetJump = true;
+                foreach (Projectile bolt in Main.ActiveProjectiles)
+                {
+                    if (bolt.ModProjectile is BossSpiritBoltProjectile && bolt.damage == 29 && bolt.velocity.X < -6f
+                        && Vector2.DistanceSquared(bolt.Center, origin) < 200f * 200f)
+                        companionPuppetBolt = true;
+                }
+            }
             if (archiveSoulWall && companionSoulWallVerified && !companionSoulRebuilding)
             {
                 if (WorldGen.SolidTile(wallX, CompanionWallY))
@@ -1672,7 +1696,10 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Vector2 direction = new(reader.ReadSingle(), reader.ReadSingle());
                 float verticalSign = companionSoulRebuilding ? -1f : 1f;
                 bool expectedAim = archiveSoul ? direction.X < -0.8f && direction.Y * verticalSign > 0.2f
+                    : puppet ? direction.X < -0.6f && direction.Y > 0.35f
                     : Vector2.DistanceSquared(direction, -Vector2.UnitX) <= 0.0025f;
+                if (puppet)
+                    expectedAim &= companionPuppetDash && companionPuppetJump && companionPuppetBolt;
                 if (archiveSoul && local == null)
                     expectedAim &= (direction.Y - (owner.Center - npc.Center).SafeNormalize(Vector2.Zero).Y) * verticalSign > 0.06f;
                 if (archiveSoul && companionSoulRebuilding && local == null)
@@ -1691,6 +1718,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionLockedAttackWarned = true;
                 if (archiveEcho) companionEchoAim = direction;
                 if (archiveSoul) companionSoulAim = direction;
+                if (puppet)
+                {
+                    companionPuppetAim = direction;
+                    companionPuppetChargeOrigin = npc.Center;
+                    Report($"Loopback celestial puppet jump and bolt {role}");
+                }
                 Report(moonbone ? $"Loopback moonbone warning {role} left step={companionStep}"
                     : archiveEcho && companionEchoRebuilding ? $"Loopback archive echo rebuilt warning {role} left"
                     : archiveEcho ? $"Loopback archive echo warning {role} left volley={companionEchoVolleys + 1}"
@@ -1706,8 +1739,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                     FailWipe("the celestial puppet audit player took unexpected damage");
                     return;
                 }
-                if (Vector2.DistanceSquared(owner.Center, right) > 16f * 16f || npc.Center.X > origin.X - 24f) return;
-                if (Vector2.DistanceSquared(npc.velocity, new Vector2(-10f, 0f)) > 0.25f)
+                if (Vector2.DistanceSquared(owner.Center, right) > 16f * 16f
+                    || Vector2.DistanceSquared(npc.Center, companionPuppetChargeOrigin) < 24f * 24f) return;
+                if (Vector2.DistanceSquared(npc.velocity, companionPuppetAim * 10f) > 0.25f)
                 {
                     FailWipe($"the celestial puppet did not charge in the warned direction: {npc.velocity}");
                     return;
