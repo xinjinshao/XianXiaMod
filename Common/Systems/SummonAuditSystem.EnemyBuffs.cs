@@ -1220,7 +1220,7 @@ public partial class SummonAuditSystem
                     {
                         RestoreWall();
                     }
-                    if (phase == 2)
+                    if (phase is 0 or 2)
                     {
                         enemy.ModNPC.PostAI(); // Reacquire the target cleared by the preceding wall case.
                         try
@@ -1235,10 +1235,10 @@ public partial class SummonAuditSystem
                         && enemy.velocity == Vector2.Zero && NewBolts().Length == expectedBolts,
                         "native puppet waits a full windup after sight returns: " + phase);
                     int puppetCooldown = -1;
-                    check(enemy.ModNPC.CanHitPlayer(actor, ref puppetCooldown) == (phase != 2),
-                        "native puppet suppresses contact only during the aimed charge warning: " + phase);
+                    check(enemy.ModNPC.CanHitPlayer(actor, ref puppetCooldown) == (phase == 1),
+                        "native puppet suppresses contact during both dash warnings: " + phase);
                     Vector2 originalAim = actor.Center;
-                    if (phase == 2) actor.Center = enemy.Center - new Vector2(160, 0);
+                    if (phase is 0 or 2) actor.Center = enemy.Center - new Vector2(160, 0);
                     try { enemy.ModNPC.PostAI(); }
                     finally { actor.Center = originalAim; }
                     if (phase == 1) expectedBolts++;

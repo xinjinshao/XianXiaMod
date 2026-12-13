@@ -113,14 +113,17 @@ public partial class CelestialPuppet : ModNPC
             ClearChargeWarning();
         }
         int phase = (int)NPC.localAI[1];
+        bool warnedMove = UsesChargeWarning && phase is 0 or 2;
         int remaining = AttackInterval - (int)++NPC.localAI[0];
         if (remaining > 0)
         {
-            if (phase == 2 && UsesChargeWarning && remaining <= ChargeWarningDuration)
+            if (warnedMove && remaining <= ChargeWarningDuration)
             {
                 if (chargeWarning == 0)
                 {
-                    chargeDirection = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY);
+                    chargeDirection = phase == 0
+                        ? new Vector2(target.Center.X < NPC.Center.X ? -1f : 1f, 0f)
+                        : (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY);
                     chargeWarningActive = true;
                     NPC.netUpdate = true;
                 }
@@ -130,12 +133,12 @@ public partial class CelestialPuppet : ModNPC
             return;
         }
         NPC.localAI[0] = 0f;
-        if (phase == 2 && UsesChargeWarning && chargeWarning == 0) return;
+        if (warnedMove && chargeWarning == 0) return;
         NPC.localAI[1] = (phase + 1) % 3;
         switch (phase)
         {
             case 0:
-                NPC.velocity.X = Math.Sign(target.Center.X - NPC.Center.X) * 7f;
+                NPC.velocity.X = (warnedMove ? chargeDirection.X : Math.Sign(target.Center.X - NPC.Center.X)) * 7f;
                 break;
             case 1:
                 NPC.velocity.Y -= 8f;

@@ -50,8 +50,18 @@ foreach (var candidate in new Terraria.ModLoader.ModNPC[]
 }
 var enemy=new CelestialPuppet();enemy.SetDefaults();Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].Center=new(100,0);
 void Tick(int count){for(int i=0;i<count;i++)enemy.PostAI();}
-Tick(129);Check(!enemy.NPC.netUpdate&&Projectile.Spawns==0,"No early attack");
-Tick(1);Check(enemy.NPC.velocity.X==7&&enemy.NPC.localAI[1]==1&&Projectile.Spawns==0,"First attack is horizontal dash");
+Tick(99);
+Check(!enemy.NPC.netUpdate && enemy.ChargeAllowsContact && Projectile.Spawns == 0, "No early attack or warning.");
+Tick(1);
+Check(enemy.NPC.netUpdate && !enemy.ChargeAllowsContact && enemy.NPC.velocity == Vector2.Zero,
+    "The first dash synchronizes a harmless warning before moving.");
+Main.player[0].Center = new(-100, 0);
+Tick(29);
+Check(enemy.NPC.localAI[1] == 0 && !enemy.ChargeAllowsContact, "A sidestep does not shorten the opening warning.");
+Tick(1);
+Check(enemy.NPC.velocity.X == 7 && enemy.NPC.localAI[1] == 1 && Projectile.Spawns == 0 && enemy.ChargeAllowsContact,
+    "The first dash follows its warned horizontal direction and restores contact.");
+Main.player[0].Center = new(100, 0);
 Tick(130);Check(enemy.NPC.velocity.Y==-8&&Projectile.Spawns==1&&enemy.NPC.localAI[1]==2,"Second attack jumps and fires once");
 Check(Projectile.LastDamage == 29, "Puppet normal contact damage supplies a 29-damage bolt baseline.");
 enemy.NPC.netUpdate = false;

@@ -171,6 +171,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionCelestialPuppetContactStep = 78;
     private const int CompanionCelestialPuppetWallStep = 80;
     private bool companionPuppetDash, companionPuppetJump, companionPuppetBolt;
+    private bool companionPuppetOpeningWarning;
     private bool companionPuppetChargeSeen;
     private bool companionPuppetCancelled, companionPuppetWallVerified, companionPuppetRebuilding;
     private int companionPuppetWarningFrames, companionPuppetOverlapFrames;
@@ -1500,6 +1501,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionSoulMovementFrames = companionSoulWarningFrames = 0;
                 companionSoulBolt = companionSoulCancelled = false;
                 companionPuppetDash = companionPuppetJump = companionPuppetBolt = companionPuppetChargeSeen = false;
+                companionPuppetOpeningWarning = false;
                 companionPuppetWarningFrames = companionPuppetOverlapFrames = 0;
                 companionPuppetCancelled = false;
                 companionPositionFrames = 0;
@@ -1734,12 +1736,23 @@ public sealed partial class LocalMultiplayerAuditSystem
                 byte remaining = reader.ReadByte();
                 if (remaining == 0) return;
                 Vector2 direction = new(reader.ReadSingle(), reader.ReadSingle());
+                if (puppet && !companionPuppetDash)
+                {
+                    if (direction != -Vector2.UnitX)
+                    {
+                        FailWipe($"the celestial puppet opening dash warning was not leftward: {direction}");
+                        return;
+                    }
+                    if (!companionPuppetOpeningWarning) Report($"Loopback celestial puppet opening warning {role} left");
+                    companionPuppetOpeningWarning = true;
+                    return;
+                }
                 float verticalSign = companionSoulRebuilding ? -1f : 1f;
                 bool expectedAim = archiveSoul ? direction.X < -0.8f && direction.Y * verticalSign > 0.2f
                     : puppet ? direction.X < -0.6f && direction.Y > 0.35f
                     : Vector2.DistanceSquared(direction, -Vector2.UnitX) <= 0.0025f;
                 if (puppet)
-                    expectedAim &= companionPuppetDash && companionPuppetJump && companionPuppetBolt;
+                    expectedAim &= companionPuppetOpeningWarning && companionPuppetDash && companionPuppetJump && companionPuppetBolt;
                 if (puppet && companionPuppetRebuilding && local == null)
                     expectedAim &= companionPuppetWarningFrames == 100 && remaining == 30;
                 if (archiveSoul && local == null)

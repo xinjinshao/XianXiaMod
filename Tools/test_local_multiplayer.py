@@ -1402,6 +1402,7 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(role, f"Loopback celestial puppet ready {role} step=76")
             (root / "server" / "companion-76.enabled").touch()
             for role in roles:
+                wait_for(role, f"Loopback celestial puppet opening warning {role} left")
                 wait_for(role, f"Loopback celestial puppet dash {role} left")
                 wait_for(role, f"Loopback celestial puppet jump and bolt {role}")
                 wait_for(role, f"Loopback celestial puppet warning {role} left")
