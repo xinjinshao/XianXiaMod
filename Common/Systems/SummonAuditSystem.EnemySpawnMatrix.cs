@@ -213,25 +213,49 @@ public partial class SummonAuditSystem
                     npc.whoAmI = npcSlot;
                     Main.npc[npcSlot] = npc;
                     int addedWall = (int)(npc.Center.X / 16) - 4;
-                    foreach (bool blocked in new[] { false, true })
+                    foreach (var (sidestep, blocked) in new[] { (false, false), (true, false), (true, true) })
                     {
                         var beforeShot = Main.projectile.Where(shot => shot.active).ToHashSet();
                         left.Center = npc.Center - new Vector2(112f, 0f);
                         for (int frame = 0; frame < 105; frame++) npc.ModNPC.PostAI();
-                        left.Center = npc.Center - new Vector2(0f, 112f);
+                        if (sidestep) left.Center = npc.Center - new Vector2(0f, 112f);
                         if (blocked)
                             for (int row = y; row < y + 4; row++) Main.tile[addedWall, row].ResetToType(TileID.Stone);
                         for (int frame = 0; frame < 30; frame++) npc.ModNPC.PostAI();
                         Projectile[] shots = Main.projectile.Where(shot => shot.active && !beforeShot.Contains(shot)).ToArray();
                         check(shots.Length == 1 && shots[0].velocity == new Vector2(-7.5f, 0f)
                             && shots[0].ModProjectile.CanDamage() == true,
-                            $"native Star Eclipsed Cultivator fires a live bolt along the warned direction after a sidestep, wall={blocked}");
+                            $"native Star Eclipsed Cultivator fires a live bolt along the warned direction, sidestep={sidestep}, wall={blocked}");
 
                         Projectile bolt = shots[0];
-                        for (int frame = 0; frame < 16 && bolt.active; frame++) bolt.Update(bolt.whoAmI);
+                        if (blocked) left.Center = npc.Center - new Vector2(112f, 0f);
+                        int disorder = ModContent.BuffType<Content.Buffs.SpiritualPressureDisorderBuff>();
+                        var context = (Main.netMode, Main.myPlayer, Main.combatText);
+                        const int fullLife = 500;
+                        left.statLife = left.statLifeMax2 = fullLife;
+                        left.immune = false;
+                        left.immuneTime = 0;
+                        Array.Clear(left.hurtCooldowns);
+                        left.ClearBuff(disorder);
+                        try
+                        {
+                            Main.netMode = NetmodeID.SinglePlayer;
+                            Main.myPlayer = left.whoAmI;
+                            Main.combatText = context.combatText.Select(_ => new CombatText { active = true }).ToArray();
+                            bolt.owner = left.whoAmI;
+                            for (int frame = 0; frame < 20 && bolt.active; frame++) bolt.Update(bolt.whoAmI);
+                        }
+                        finally { (Main.netMode, Main.myPlayer, Main.combatText) = context; }
+                        bool hit = !sidestep && !blocked;
+                        int buffIndex = left.FindBuffIndex(disorder);
+                        check(hit ? left.statLife < fullLife && buffIndex >= 0 && left.buffTime[buffIndex] == 60
+                            : left.statLife == fullLife && buffIndex < 0,
+                            $"native Star Eclipsed Cultivator player hit state: sidestep={sidestep}, wall={blocked}, life={left.statLife}, debuff={(buffIndex >= 0 ? left.buffTime[buffIndex] : 0)}");
                         check(blocked ? !bolt.active && bolt.Center.X >= (addedWall + 1) * 16
-                            : bolt.active && bolt.Center.X < addedWall * 16,
-                            $"native Star Eclipsed Cultivator bolt follows real tile collision, wall={blocked}");
+                            : (hit || bolt.active) && bolt.Center.X < addedWall * 16,
+                            $"native Star Eclipsed Cultivator bolt follows real player and tile collision, sidestep={sidestep}, wall={blocked}");
+                        left.ClearBuff(disorder);
+                        left.velocity = Vector2.Zero;
                         bolt.active = false;
                         if (blocked)
                             for (int row = y; row < y + 4; row++) Main.tile[addedWall, row].ClearTile();
