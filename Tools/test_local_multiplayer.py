@@ -1398,9 +1398,15 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(role, f"Loopback archive echo ready {role} step=66")
             (root / "server" / "companion-66.enabled").touch()
             for role in roles:
-                for volley in range(1, 4):
+                for volley in range(1, 3):
                     wait_for(role, f"Loopback archive echo warning {role} left volley={volley}")
                     wait_for(role, f"Loopback archive echo dodge {role} volley={volley} rays=3 target=400 observer=400")
+                wait_for(role, f"Loopback archive echo warning {role} left volley=3")
+                wait_for(role, f"Loopback archive echo wall {role} defense=28 target=400 observer=400")
+            (root / "server" / "archive-echo-remove-wall.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback archive echo rebuilt warning {role} left")
+                wait_for(role, f"Loopback archive echo dodge {role} volley=3 rays=3 target=400 observer=400")
                 wait_for(role, f"Loopback archive echo shield {role} volley=3 defense=72")
                 wait_for(role, f"Loopback archive echo shield expired {role} defense=28")
             for role in roles:
@@ -1418,7 +1424,7 @@ def run(engine, dotnet, package, readers, world):
                 (root / role / "companion-69.enabled").touch()
             for role in roles:
                 wait_for(role, f"Loopback archive echo cleanup {role} step=69")
-            print("Verified live Scripture Archive Echo dodges, third-volley shield, and a direct hit", flush=True)
+            print("Verified live Scripture Archive Echo wall cancellation, rebuilt shield, and direct hit", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_MOONBONE_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")

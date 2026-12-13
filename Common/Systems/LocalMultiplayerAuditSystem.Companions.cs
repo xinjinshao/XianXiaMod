@@ -155,6 +155,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private Vector2 companionEchoAim;
     private int companionEchoRays, companionEchoVolleys, companionEchoShieldFrames;
     private bool companionEchoPastLane;
+    private int companionEchoWallFrames, companionEchoRebuildFrames;
+    private bool companionEchoCancelled, companionEchoWallVerified, companionEchoRebuilding;
     private bool companionLockedAttackSpawned, companionLockedAttackWarned;
     private bool companionLarvaLeapt, companionLarvaSlowSeen;
     private bool companionMoonboneBolt, companionMoonboneDash, companionMoonbonePastLane, companionMoonboneClean;
@@ -1454,6 +1456,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionLockedAttackSpawned = companionLockedAttackWarned = false;
                 companionEchoRays = companionEchoVolleys = companionEchoShieldFrames = 0;
                 companionEchoPastLane = false;
+                companionEchoWallFrames = companionEchoRebuildFrames = 0;
+                companionEchoCancelled = companionEchoWallVerified = companionEchoRebuilding = false;
                 companionPositionFrames = 0;
                 companionStep++;
             }
@@ -1467,7 +1471,9 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool beginReturn = moonboneRange && companionMoonboneBlockedVerified && !companionMoonboneReturning
             && File.Exists(Path.Combine(Main.SavePath, "moonbone-reenter-range.enabled"));
         if (beginReturn) companionMoonboneReturning = true;
-        Vector2 target = companionLockedAttackWarned && !moonboneHit && !interruptedCombo && !archiveEchoHit ? right : left;
+        bool echoBehindWall = archiveEcho && companionEchoVolleys == 2 && !companionEchoRebuilding;
+        Vector2 target = companionLockedAttackWarned && !moonboneHit && !interruptedCombo && !archiveEchoHit && !echoBehindWall
+            ? right : left;
         if (moonboneRange && companionMoonboneWarningFrames >= 6 && !companionMoonboneReturning)
             target = outside;
         if (companionLarvaLeapt)
@@ -1568,7 +1574,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 if (npc.defense == 72)
                 {
-                    if (companionEchoVolleys < 2 || !companionLockedAttackWarned)
+                    if (companionEchoVolleys < 2 || !companionLockedAttackWarned || !companionEchoRebuilding)
                     {
                         FailWipe("the archive echo shield appeared before the third volley");
                         return;
@@ -1588,6 +1594,22 @@ public sealed partial class LocalMultiplayerAuditSystem
                     return;
                 }
             }
+            if (echoBehindWall && companionEchoWallVerified)
+            {
+                if (WorldGen.SolidTile(wallX, CompanionWallY))
+                {
+                    if (local == null && File.Exists(Path.Combine(Main.SavePath, "archive-echo-remove-wall.enabled")))
+                    {
+                        for (int y = wallY; y < wallY + 4; y++) Main.tile[wallX, y].ClearEverything();
+                        NetMessage.SendTileSquare(-1, wallX, wallY, 1, 4);
+                    }
+                    else return;
+                }
+                companionEchoRebuilding = true;
+                companionLockedAttackWarned = false;
+                return;
+            }
+            if (archiveEcho && companionEchoRebuilding) companionEchoRebuildFrames++;
             if (!companionLockedAttackWarned)
             {
                 using var phase = new MemoryStream();
@@ -1595,21 +1617,40 @@ public sealed partial class LocalMultiplayerAuditSystem
                 phase.Position = 0;
                 using var reader = new BinaryReader(phase);
                 if (archiveEcho) reader.ReadByte(); // The shield timer precedes the volley state.
-                if (reader.ReadByte() == 0) return;
+                byte remaining = reader.ReadByte();
+                if (remaining == 0) return;
                 Vector2 direction = new(reader.ReadSingle(), reader.ReadSingle());
                 if (Vector2.DistanceSquared(direction, -Vector2.UnitX) > 0.0025f)
                 {
                     FailWipe($"the {enemy} warning pointed away from the original target: {direction}");
                     return;
                 }
+                if (archiveEcho && companionEchoRebuilding && local == null
+                    && (companionEchoRebuildFrames != 75 || remaining != 30))
+                {
+                    FailWipe($"unexpected rebuilt archive echo warning: frame={companionEchoRebuildFrames}, remaining={remaining}");
+                    return;
+                }
                 companionLockedAttackWarned = true;
                 if (archiveEcho) companionEchoAim = direction;
                 Report(moonbone ? $"Loopback moonbone warning {role} left step={companionStep}"
+                    : archiveEcho && companionEchoRebuilding ? $"Loopback archive echo rebuilt warning {role} left"
                     : archiveEcho ? $"Loopback archive echo warning {role} left volley={companionEchoVolleys + 1}"
                     : $"Loopback {enemy} warning {role} left");
             }
             if (archiveEcho)
             {
+                if (echoBehindWall && ++companionEchoWallFrames == 7 && local == null)
+                {
+                    for (int y = wallY; y < wallY + 4; y++)
+                    {
+                        if (!Main.tile[wallX, y].HasTile) continue;
+                        FailWipe("the archive echo wall audit needs empty tiles");
+                        return;
+                    }
+                    for (int y = wallY; y < wallY + 4; y++) Main.tile[wallX, y].ResetToType(TileID.Stone);
+                    NetMessage.SendTileSquare(-1, wallX, wallY, 1, 4);
+                }
                 foreach (Projectile bolt in Main.ActiveProjectiles)
                 {
                     if (bolt.ModProjectile is not BossSpiritBoltProjectile || bolt.damage != 16
@@ -1624,6 +1665,11 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 bool targetHurt = owner.statLife < CompanionCultivatorLife;
                 bool targetDebuffed = owner.HasBuff(disorder);
+                if (companionEchoRebuilding && local == null && companionEchoRebuildFrames < 105 && companionEchoRays != 0)
+                {
+                    FailWipe("the archive echo fired before its rebuilt windup finished");
+                    return;
+                }
                 if (peer.statLife < CompanionCultivatorLife || peer.HasBuff(disorder)
                     || (!archiveEchoHit && (targetHurt || targetDebuffed)))
                 {
@@ -1636,6 +1682,23 @@ public sealed partial class LocalMultiplayerAuditSystem
                         || Vector2.DistanceSquared(owner.Center, left) > 16f * 16f) return;
                     Report($"Loopback archive echo hit {role} rays=3 target={owner.statLife} debuff=True observer={peer.statLife}");
                     companionStep++;
+                    return;
+                }
+                if (echoBehindWall)
+                {
+                    using var phase = new MemoryStream();
+                    using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) npc.ModNPC.SendExtraAI(writer);
+                    bool wallPresent = WorldGen.SolidTile(wallX, CompanionWallY);
+                    if (wallPresent && phase.GetBuffer()[1] == 0 && companionEchoWallFrames <= 20)
+                        companionEchoCancelled = true;
+                    if (companionEchoRays != 0 || npc.defense != 28)
+                    {
+                        FailWipe("the interrupted archive echo volley still fired or granted its shield");
+                        return;
+                    }
+                    if (!wallPresent || !companionEchoCancelled || companionEchoWallFrames < 45) return;
+                    companionEchoWallVerified = true;
+                    Report($"Loopback archive echo wall {role} defense=28 target=400 observer=400");
                     return;
                 }
                 if (companionEchoVolleys == 3) return;
