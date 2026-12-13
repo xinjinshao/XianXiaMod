@@ -856,8 +856,23 @@ public partial class SummonAuditSystem
             }
             if (enemy.ModNPC is ScriptureArchiveEcho)
             {
+                int StrikeEcho()
+                {
+                    int life = enemy.life;
+                    try
+                    {
+                        NPC.HitInfo hit = enemy.CalculateHitInfo(100, hitDirection: 1, damageVariation: false);
+                        enemy.StrikeNPC(hit);
+                        int lost = life - enemy.life;
+                        check(enemy.active && lost == hit.Damage && lost > 0,
+                            $"native archive echo loses the calculated life on a real strike: defense={enemy.defense}, damage={lost}");
+                        return lost;
+                    }
+                    finally { enemy.life = life; }
+                }
                 try
                 {
+                    int unshieldedDamage = StrikeEcho();
                     for (int frame = 0; frame < 3 * windup - 1; frame++) enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == windup - 1 && enemy.localAI[1] == 2
                         && enemy.localAI[2] == 0 && NewBolts().Length == 6,
@@ -899,11 +914,16 @@ public partial class SummonAuditSystem
                     check(enemy.localAI[1] == 0 && enemy.localAI[2] == 29 && enemy.defense == 72
                         && volleys.Length == 9 && volleys.All(projectile => projectile.hostile),
                         "native changing target during shielding preserves the shield and its remaining duration");
+                    int shieldedDamage = StrikeEcho();
+                    check(unshieldedDamage - shieldedDamage == 22,
+                        $"native archive echo shield reduces the same hit: unshielded={unshieldedDamage}, shielded={shieldedDamage}");
 
                     PlaceWall();
                     for (int frame = 0; frame < 30; frame++) enemy.ModNPC.PostAI();
                     check(enemy.localAI[2] == 0 && enemy.defense == 28 && NewBolts().Length == 9,
                         "native archive shield expires even while a solid wall blocks line of sight");
+                    check(StrikeEcho() == unshieldedDamage,
+                        "native archive echo takes its original damage once the shield expires");
                 }
                 finally
                 {
