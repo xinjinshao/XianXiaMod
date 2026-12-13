@@ -158,7 +158,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             companionSummonedPuppet = File.Exists(Path.Combine(root, "summoned-puppet.enabled"));
             companionSummonedShard = File.Exists(Path.Combine(root, "summoned-shard.enabled"));
             tabletPursuitWall = File.Exists(Path.Combine(root, "tablet-guard-pursuit-wall.enabled"));
-            companionStep = File.Exists(Path.Combine(root, "tablet-guard-pursuit.enabled")) ? TabletGuardPursuitStep
+            companionStep = File.Exists(Path.Combine(root, "tablet-guard-spawn.enabled")) ? TabletGuardSpawnStep
+                : File.Exists(Path.Combine(root, "tablet-guard-pursuit.enabled")) ? TabletGuardPursuitStep
                 : File.Exists(Path.Combine(root, "tablet-guard-push.enabled")) ? TabletGuardPushStep
                 : File.Exists(Path.Combine(root, "monument-placement.enabled")) ? MonumentPlacementStart
                 : File.Exists(Path.Combine(root, "rare-lamp-visual.enabled")) ? RareLampVisualStart

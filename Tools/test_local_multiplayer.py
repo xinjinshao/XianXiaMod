@@ -1017,6 +1017,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "tablet-guard-pursuit.enabled").touch()
                 if os.environ.get("XIANXIA_TEST_TABLET_GUARD_PURSUIT_WALL") == "1":
                     (save / "tablet-guard-pursuit-wall.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_TABLET_GUARD_SPAWN") == "1":
+                (save / "tablet-guard-spawn.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_LAMP_VISUAL") == "1":
                 (save / "rare-lamp-visual.enabled").touch()
         elif pills:
@@ -1468,6 +1470,18 @@ def run(engine, dotnet, package, readers, world):
                 for name, log_name in logs:
                     wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
+        if companions and os.environ.get("XIANXIA_TEST_TABLET_GUARD_SPAWN") == "1":
+            roles = ("server", "Reader0", "Reader1")
+            for role in roles:
+                (root / role / "companion-213.enabled").touch()
+            wait_for("server", "Loopback tablet spawn gated candidates=", timeout=150)
+            for role in roles:
+                wait_for(role, f"Loopback tablet spawn natural {role}", timeout=200)
+            for role in reversed(roles):
+                (root / role / "tablet-guard-spawn-cleanup.enabled").touch()
+                wait_for(role, f"Loopback tablet spawn cleaned {role}")
+            print("Verified natural post-Golem Tablet Guard spawn on both clients", flush=True)
+            return
         if companions and os.environ.get("XIANXIA_TEST_TABLET_GUARD_PURSUIT") == "1":
             roles = ("server", "Reader0", "Reader1")
             pursuit_wall = os.environ.get("XIANXIA_TEST_TABLET_GUARD_PURSUIT_WALL") == "1"
