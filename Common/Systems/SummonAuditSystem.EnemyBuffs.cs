@@ -94,7 +94,15 @@ public partial class SummonAuditSystem
             actor.Center = larva.Center + new Vector2(32, 0);
             AuditEnemyWarningPackets(check, actor, larva, output, windup: 64, warningFrames: 25,
                 interrupt: () => actor.Center = larva.Center + new Vector2(261, 0));
-            larva.localAI[1] = 90;
+            actor.Center = larva.Center + new Vector2(100, 0);
+            for (int frame = 0; frame < 65; frame++) larva.ModNPC.PostAI();
+            actor.Center = larva.Center - new Vector2(100, 0);
+            for (int frame = 0; frame < 24; frame++) larva.ModNPC.PostAI();
+            check(larva.localAI[1] == 0 && larva.velocity == Vector2.Zero,
+                "native larva waits through its warning when the target changes sides");
+            larva.ModNPC.PostAI();
+            check(larva.localAI[1] == 90 && larva.velocity == new Vector2(8, -4),
+                "native larva starts its slow window with the launch direction shown before the target changed sides");
             actor.Center = larva.Center + new Vector2(20, 0); larva.ModNPC.PostAI();
             check(actor.HasBuff(BuffID.Slow) && actor.buffTime[actor.FindBuffIndex(BuffID.Slow)] == 30 && !distant.HasBuff(BuffID.Slow) && BuffPackets() == 1,
                 "native larva close contact grants thirty-frame slow only to target owner");
@@ -1817,6 +1825,19 @@ public partial class SummonAuditSystem
                     var direction = new Vector2(warning.ReadSingle(), warning.ReadSingle());
                     check(direction == (actor.Center - authority.Center).SafeNormalize(Vector2.UnitY),
                         "native hawk warning packet carries the actual locked launch direction");
+                }
+                if (authority.ModNPC is StarAbyssLarva)
+                {
+                    check(phase.Length == (expected > 0 ? 9 : 1),
+                        "native larva warning sends direction only while active");
+                    if (expected > 0)
+                    {
+                        phase.Position = 1;
+                        using var warning = new BinaryReader(phase);
+                        var direction = new Vector2(warning.ReadSingle(), warning.ReadSingle());
+                        check(direction == (actor.Center - authority.Center).SafeNormalize(Vector2.UnitX),
+                            "native larva replica receives the direction the authority locked for its leap");
+                    }
                 }
                 Main.npc[slot] = authority;
                 Main.netMode = previousMode;
