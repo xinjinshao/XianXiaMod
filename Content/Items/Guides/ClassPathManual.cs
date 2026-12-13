@@ -125,7 +125,7 @@ public class ClassPathManual : ModItem
         Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer
         && !Main.mouseItem.IsAir && Main.mouseItem.type == type;
 
-    internal static string BossMaterialGuidance(Player player, int material)
+    internal static string BossMaterialGuidance(Player player, int material, bool requireAvailableBag = false)
     {
         var sources = ModContent.GetInstance<BossRewardSources>().ForItem(material);
         bool CarriesBag(int bag) => player.inventory.Take(58).Any(item => item.type == bag && item.stack > 0);
@@ -148,6 +148,7 @@ public class ClassPathManual : ModItem
         if (OnLocalCursor(player, source.BagType))
             return Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.BreakthroughBagFromCursor",
                 bagName, materialName);
+        if (requireAvailableBag) return null;
         return Main.expertMode ? Text("BossMaterialBag", materialName, bagName, bossName)
             : Text("BossMaterialDirect", materialName, bossName);
     }
@@ -190,10 +191,10 @@ public class ClassPathManual : ModItem
         var sources = ModContent.GetInstance<MaterialDropSources>();
         var source = sources.ForItem(type).OrderByDescending(MaterialDropSources.IsUnlocked)
             .ThenBy(entry => entry.Tier).ThenBy(entry => entry.NpcType).FirstOrDefault();
-        if (source.NpcType > 0)
-            yield return Text(station ? "StationDrop" : "MaterialDrop", Lang.GetItemNameValue(type), sources.Description(source));
-        else if (BossMaterialGuidance(player, type) is string boss)
+        if (BossMaterialGuidance(player, type, requireAvailableBag: source.NpcType > 0) is string boss)
             yield return boss;
+        else if (source.NpcType > 0)
+            yield return Text(station ? "StationDrop" : "MaterialDrop", Lang.GetItemNameValue(type), sources.Description(source));
         if (FishingSource(player, type) is string fishing)
             yield return fishing;
     }

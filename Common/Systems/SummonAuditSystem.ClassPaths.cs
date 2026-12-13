@@ -178,6 +178,35 @@ public partial class SummonAuditSystem
         check(!Plan().Contains(Component(1, Missing(4, 3))) && !Plan().Contains(Component(8, Missing(32, 24)))
             && player.inventory[0].stack == 16 && player.inventory[3].stack == 8,
             "native Four Paths hides the membrane recipe once stocked without consuming any items");
+
+        var bag = new Item(mod.Find<ModItem>("AbyssalStarWombBag").Type);
+        string carried = Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialCarriedBag", crystalName, bag.Name);
+        string cursor = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.BreakthroughBagFromCursor",
+            bag.Name, crystalName);
+        player.inventory[0].stack = 7;
+        var context = (Main.netMode, Main.myPlayer, Main.mouseItem);
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = 0;
+            Main.mouseItem = bag.Clone();
+            string[] remote = Plan();
+            string enemy = Lang.GetNPCNameValue(mod.Find<ModNPC>("StarEclipsedCultivator").Type);
+            check(remote.Any(line => line.Contains(enemy)) && !remote.Contains(cursor),
+                "native Four Paths still recommends a crystal drop and ignores a remote player's cursor");
+            Main.myPlayer = player.whoAmI;
+            string[] local = Plan();
+            check(local.Count(line => line == cursor) == 1 && !local.Any(line => line.Contains(enemy)),
+                "native Four Paths prioritizes the local Star Womb cursor bag over farming crystals");
+            player.inventory[57] = bag;
+            string[] stockedBag = Plan();
+            check(stockedBag.Count(line => line == carried) == 1 && !stockedBag.Contains(cursor)
+                && !stockedBag.Any(line => line.Contains(enemy)) && bag.stack == 1 && Main.mouseItem.stack == 1,
+                "native Four Paths prioritizes the carried Star Womb bag without consuming either bag");
+            player.inventory[0].stack = 16;
+            check(!Plan().Contains(carried), "native Four Paths omits the bag hint when the direct and station crystal costs are covered");
+        }
+        finally { (Main.netMode, Main.myPlayer, Main.mouseItem) = context; }
     }
 
     private static void AuditClassWorld(Action<bool, string> check)
