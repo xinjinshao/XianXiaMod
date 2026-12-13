@@ -8,6 +8,7 @@ using Terraria.ModLoader;
 using Terraria.ObjectData;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Projectiles;
 using XianXia.Content.Tiles.Stations;
 
@@ -41,6 +42,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int Marker = 6040;
     internal const int MovingStep = 8;
     internal const int ReloadedMarker = 6090;
+    internal const int CultivatorMarker = 6190;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -50,12 +52,22 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
 
     internal static bool IsTarget(NPC npc) => npc.type == NPCID.Paladin && (int)npc.ai[3] / 100 == Marker / 100;
     internal static bool IsReloadedTarget(NPC npc) => IsTarget(npc) && npc.ai[3] is >= ReloadedMarker and < ReloadedMarker + 5;
+    internal static bool IsCultivator(NPC npc) =>
+        npc.ModNPC is StarEclipsedCultivator && npc.ai[3] == CultivatorMarker;
 
     public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
         IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
 
     public override bool PreAI(NPC npc)
     {
+        if (IsCultivator(npc))
+        {
+            npc.noGravity = true;
+            npc.damage = 0;
+            npc.dontTakeDamage = true;
+            npc.velocity = Vector2.Zero;
+            return false;
+        }
         if (!IsTarget(npc)) return true;
         npc.noGravity = true;
         npc.damage = 0;
@@ -112,6 +124,10 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionDesignatedTargetMarker = 6080;
     private const int CompanionDesignatedTargetStep = 38;
     private const int CompanionReloadedUseStep = 40;
+    private const int CompanionCultivatorStep = 50;
+    private const int CompanionCultivatorLife = 400;
+    private bool companionCultivatorReady, companionCultivatorWarned, companionCultivatorBolt;
+    private bool companionCultivatorHurt, companionCultivatorDebuff;
     private const int CompanionWallOffset = 12;
     private const int CompanionWallRadius = 47;
     private const int CompanionWallWidth = 4;
@@ -210,6 +226,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
         Player local = server ? null : Main.LocalPlayer;
+        if (companionStep >= CompanionCultivatorStep)
+        {
+            CheckCompanionCultivator(owner, peer, local);
+            return;
+        }
         if (companionStep >= CompanionReloadedUseStep)
         {
             CheckReloadedCompanionUse(owner, peer, local);
@@ -1156,15 +1177,119 @@ public sealed partial class LocalMultiplayerAuditSystem
         companionActionTaken = companionManaChecked = false;
         companionTargetSpawned = companionHitObserved = false;
         companionStep++;
-        if (kind == 5 && !summon)
+        if (kind == 5 && !summon && local != null && companionReturnPosition is { } position)
         {
-            if (local != null && companionReturnPosition is { } position)
+            PinCompanionPlayer(local, position);
+            NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+        }
+    }
+
+    private void CheckCompanionCultivator(Player owner, Player peer, Player local)
+    {
+        int disorder = ModContent.BuffType<Content.Buffs.SpiritualPressureDisorderBuff>();
+        if (companionStep > CompanionCultivatorStep)
+        {
+            if (local == null)
             {
+                foreach (NPC npc in Main.ActiveNPCs)
+                {
+                    if (!LoopbackCompanionTarget.IsCultivator(npc)) continue;
+                    npc.active = false;
+                    NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
+                }
+            }
+            else if (companionReturnPosition is { } position)
+            {
+                local.ClearBuff(disorder);
                 PinCompanionPlayer(local, position);
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
+            Report($"Loopback cultivator cleanup {role}");
             role = null;
+            return;
         }
+        if (!owner.active || owner.dead || !peer.active || peer.dead) return;
+        Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
+        Vector2 inLane = origin - new Vector2(144f, 0f);
+        Vector2 safe = inLane + new Vector2(0f, 112f);
+        if (local != null)
+        {
+            PinCompanionPlayer(local, local == owner ? inLane : safe);
+            if (!companionCultivatorReady)
+            {
+                local.ConsumedLifeCrystals = 15;
+                local.statLife = local.statLifeMax2 = CompanionCultivatorLife;
+                local.immune = false;
+                local.immuneTime = 0;
+                System.Array.Clear(local.hurtCooldowns);
+                local.ClearBuff(disorder);
+                NetMessage.SendData(MessageID.PlayerLifeMana, number: local.whoAmI);
+                NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+                companionCultivatorReady = true;
+            }
+            if (++companionPositionFrames % 10 == 0)
+                NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+        }
+        if (local == null && !companionCultivatorReady)
+        {
+            if (owner.statLife != CompanionCultivatorLife || peer.statLife != CompanionCultivatorLife
+                || Vector2.DistanceSquared(owner.Center, inLane) > 4f || Vector2.DistanceSquared(peer.Center, safe) > 4f) return;
+            int index = NPC.NewNPC(owner.GetSource_FromThis(), (int)origin.X, (int)origin.Y,
+                ModContent.NPCType<StarEclipsedCultivator>(), ai3: LoopbackCompanionTarget.CultivatorMarker, Target: owner.whoAmI);
+            if (index >= Main.maxNPCs)
+            {
+                FailWipe("the cultivator audit could not allocate its enemy");
+                return;
+            }
+            NPC npc = Main.npc[index];
+            npc.Center = origin;
+            npc.netUpdate = true;
+            companionCultivatorReady = true;
+        }
+        if (local == null)
+        {
+            PinCompanionPlayer(owner, inLane);
+            PinCompanionPlayer(peer, safe);
+        }
+
+        if (!companionCultivatorWarned)
+        {
+            foreach (NPC npc in Main.ActiveNPCs)
+            {
+                if (!LoopbackCompanionTarget.IsCultivator(npc)) continue;
+                using var preview = new MemoryStream();
+                using (var writer = new BinaryWriter(preview, System.Text.Encoding.UTF8, true)) npc.ModNPC.SendExtraAI(writer);
+                preview.Position = 0;
+                using var reader = new BinaryReader(preview);
+                if (reader.ReadByte() == 0) continue;
+                Vector2 direction = new(reader.ReadSingle(), reader.ReadSingle());
+                if (Vector2.DistanceSquared(direction, -Vector2.UnitX) > 0.0025f)
+                {
+                    FailWipe($"the cultivator warning did not point down the hit lane: {direction}, enemy={npc.Center}, target={owner.Center}");
+                    return;
+                }
+                companionCultivatorWarned = true;
+                Report($"Loopback cultivator warning {role} left");
+            }
+        }
+        foreach (Projectile bolt in Main.ActiveProjectiles)
+        {
+            if (bolt.ModProjectile is not BossSpiritBoltProjectile
+                || Vector2.DistanceSquared(bolt.velocity, new Vector2(-7.5f, 0f)) > 0.15f
+                || System.Math.Abs(bolt.Center.Y - origin.Y) > 10f || bolt.damage != 16) continue;
+            companionCultivatorBolt = true;
+        }
+        if (!companionCultivatorBolt) return;
+        if (peer.statLife < CompanionCultivatorLife || peer.HasBuff(disorder))
+        {
+            FailWipe("the cultivator bolt affected the observer outside the lane");
+            return;
+        }
+        companionCultivatorHurt |= owner.statLife < CompanionCultivatorLife;
+        companionCultivatorDebuff |= owner.HasBuff(disorder);
+        if (!companionCultivatorWarned || !companionCultivatorHurt || !companionCultivatorDebuff) return;
+        Report($"Loopback cultivator hit {role} target={owner.statLife} debuff=True observer={peer.statLife}");
+        companionStep++;
     }
 
     private bool CheckArchivedSoulCapacity(Player player, Item item)

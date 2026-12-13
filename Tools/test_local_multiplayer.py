@@ -954,6 +954,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "tide-natural.enabled").touch()
         elif companions:
             (save / "companions.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_CULTIVATOR_ONLY") == "1":
+                (save / "cultivator-only.enabled").touch()
         elif pills:
             (save / "pills.enabled").touch()
         elif ammo:
@@ -1369,6 +1371,22 @@ def run(engine, dotnet, package, readers, world):
                          for name in roles}, natural=tide_natural)
             print("Verified Spirit Tide start, pause, waves, dawn, restart and pearl", flush=True)
             return
+        def verify_cultivator(reader0_log):
+            logs = (("server", "server"), ("Reader0", reader0_log), ("Reader1", "Reader1"))
+            for name, _ in logs:
+                (root / name / "companion-50.enabled").touch()
+            for name, log_name in logs:
+                wait_for(log_name, f"Loopback cultivator warning {name} left")
+                wait_for(log_name, f"Loopback cultivator hit {name} target=")
+            for name, _ in logs:
+                (root / name / "companion-51.enabled").touch()
+            for name, log_name in logs:
+                wait_for(log_name, f"Loopback cultivator cleanup {name}")
+
+        if companions and os.environ.get("XIANXIA_TEST_CULTIVATOR_ONLY") == "1":
+            verify_cultivator("Reader0")
+            print("Verified live Star Eclipsed Cultivator warning and player hit", flush=True)
+            return
         if companions:
             roles = ("server", "Reader0", "Reader1")
             expected_counts = ((1, 1), (0, 1), (1, 1), (0, 0))
@@ -1475,6 +1493,7 @@ def run(engine, dotnet, package, readers, world):
                         wait_for(log_name, f"Loopback reloaded spirit {name} kind={kind} owner={int(summoned)} peer=1 slots={slots}")
                         if summoned:
                             wait_for(log_name, f"Loopback reloaded spirit hit {name} kind={kind} life=")
+            verify_cultivator("Reader0-reconnect")
             print("Verified live spirit combat, distinct marked targets, and owner lifecycle", flush=True)
             return
         if pills:
