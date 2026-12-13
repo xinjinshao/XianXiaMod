@@ -25,6 +25,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int starterEnemyType, starterMaterialType, starterMaterialMax;
     private string starterEnemyName;
     private int starterMaterialAttempts;
+    private bool starterContest, starterContestApproached;
+    private Vector2 starterContestDropCenter;
     private bool starterReadyToCraft, starterSeamReported, starterTalismanCrafted, starterTalismanUsed;
     private bool starterSuppliesReported, starterCraftReported;
     private bool starterBenchCrafted, starterBenchPlaced;
@@ -54,6 +56,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             string enemyPath = Path.Combine(root, "starter-enemy.txt");
             starterEnemyName = File.Exists(enemyPath) ? File.ReadAllText(enemyPath).Trim() : "slime";
+            starterContest = File.Exists(Path.Combine(root, "starter-pickup-contest.enabled"));
             (starterEnemyType, starterMaterialType, starterMaterialMax) = starterEnemyName switch
             {
                 "worm" => (ModContent.NPCType<ShatteredJadeWorm>(), ModContent.ItemType<LowGradeSpiritStone>(), 2),
@@ -177,22 +180,34 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             naturalGelDropCount = drops[0].stack;
+            starterContestDropCenter = drops[0].Center;
             naturalSlimeTicks = 0;
             Report($"Loopback starter {starterEnemyName} {StarterMaterialLabel} {role} cycle={naturalGelCycle} stack={naturalGelDropCount}");
         }
-        if (!File.Exists(Path.Combine(root, $"pickup-natural-gel-{naturalGelCycle}.enabled"))) return;
-        if (!server && role == "Reader0" && drops.Length == 1)
+        string pickupRoot = starterContest ? Path.Combine(root, "..", "server") : root;
+        if (!File.Exists(Path.Combine(pickupRoot, $"pickup-natural-gel-{naturalGelCycle}.enabled"))) return;
+        if (!server && starterContest && !starterContestApproached)
+        {
+            Main.LocalPlayer.Center = drops.Length == 1 ? drops[0].Center : starterContestDropCenter;
+            starterContestApproached = true;
+            Report($"Loopback starter {starterEnemyName} contest approached {role}");
+        }
+        if (!server && (starterContest || role == "Reader0") && drops.Length == 1)
             Main.LocalPlayer.Center = drops[0].Center;
 
         int collector = StarterMaterialCount(Main.player[0], starterMaterialType) - naturalGelBaseline[0];
         int observer = StarterMaterialCount(Main.player[1], starterMaterialType) - naturalGelBaseline[1];
-        if (drops.Length != 0 || collector != naturalGelCollected + naturalGelDropCount || observer != 0)
+        int expected = naturalGelCollected + naturalGelDropCount;
+        bool pickedUp = starterContest
+            ? (collector == expected && observer == 0) || (collector == 0 && observer == expected)
+            : collector == expected && observer == 0;
+        if (drops.Length != 0 || !pickedUp)
         {
             naturalGelStableTicks = 0;
             return;
         }
         if (++naturalGelStableTicks < 20) return;
-        Report($"Loopback starter {starterEnemyName} {StarterMaterialLabel} pickup {role} cycle={naturalGelCycle} collector={collector} observer=0");
+        Report($"Loopback starter {starterEnemyName} {StarterMaterialLabel} pickup {role} cycle={naturalGelCycle} collector={collector} observer={observer}");
         if (!File.Exists(Path.Combine(root, "starter-natural-awakening.enabled")))
         {
             role = null;

@@ -840,8 +840,11 @@ def run(engine, dotnet, package, readers, world):
     starter_awakening = "--starter-natural-awakening" in sys.argv
     starter_natural_slime = starter_awakening or "--starter-natural-slime" in sys.argv
     starter_enemy = os.environ.get("XIANXIA_TEST_STARTER_ENEMY", "slime") if starter_natural_slime else "slime"
+    starter_contest = starter_natural_slime and os.environ.get("XIANXIA_TEST_STARTER_CONTEST") == "1"
     if starter_enemy not in ("slime", "worm", "bat") or (starter_awakening and starter_enemy != "slime"):
         raise ValueError("Invalid starter enemy for the requested audit")
+    if starter_contest and starter_awakening:
+        raise ValueError("Starter pickup contest cannot continue to the awakening recipe")
     starter_material, starter_stack_max = ("stone", 2) if starter_enemy == "worm" else ("gel", 2 if starter_enemy == "bat" else 3)
     fishing_crate_moonbone = "--fishing-crate-moonbone" in sys.argv
     fishing_restart = "--fishing-restart" in sys.argv
@@ -1098,6 +1101,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "starter-natural-slime.enabled").touch()
                 if starter_enemy != "slime":
                     (save / "starter-enemy.txt").write_text(starter_enemy, encoding="ascii")
+                if starter_contest:
+                    (save / "starter-pickup-contest.enabled").touch()
             if starter_awakening:
                 (save / "starter-natural-awakening.enabled").touch()
             if summon_threshold:
@@ -2795,6 +2800,20 @@ def run(engine, dotnet, package, readers, world):
                     if len(set(amounts)) != 1 or not 1 <= amounts[0] <= starter_stack_max:
                         raise RuntimeError(f"Starter {starter_enemy} {starter_material} disagrees across peers: {amounts}")
                     collected += amounts[0]
+                    if starter_contest:
+                        (root / "server" / f"pickup-natural-gel-{cycle}.enabled").touch()
+                        for name in ("Reader0", "Reader1"):
+                            wait_for(name, f"Loopback starter {starter_enemy} contest approached {name}")
+                        received = []
+                        for name in roles:
+                            prefix = f"Loopback starter {starter_enemy} {starter_material} pickup {name} cycle={cycle} "
+                            wait_for(name, prefix)
+                            log = (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                            received.append(tuple(map(int, re.search(re.escape(prefix) + r"collector=(\d+) observer=(\d+)", log).groups())))
+                        if len(set(received)) != 1 or received[0] not in ((collected, 0), (0, collected)):
+                            raise RuntimeError(f"Starter pickup contest disagrees across peers: {received}")
+                        print(f"Verified starter {starter_enemy} pickup contest: Reader0={received[0][0]} Reader1={received[0][1]}", flush=True)
+                        return
                     for name in roles:
                         (root / name / f"pickup-natural-gel-{cycle}.enabled").touch()
                     for name in roles:
