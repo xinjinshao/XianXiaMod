@@ -990,6 +990,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "cloud-bottle-jump-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_WINGS_ONLY") == "1":
                 (save / "rare-wings-only.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_RARE_VANITY_ONLY") == "1":
+                (save / "rare-vanity-only.enabled").touch()
         elif pills:
             (save / "pills.enabled").touch()
         elif ammo:
@@ -1418,6 +1420,22 @@ def run(engine, dotnet, package, readers, world):
                 for name, log_name in logs:
                     wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
+        if companions and os.environ.get("XIANXIA_TEST_RARE_VANITY_ONLY") == "1":
+            roles = ("server", "Reader0", "Reader1")
+            for step in (140, 142, 144, 146, 148):
+                for role in roles:
+                    (root / role / f"companion-{step}.enabled").touch()
+                for role in roles:
+                    if step == 140:
+                        wait_for(role, f"Loopback rare vanity baseline {role}")
+                    else:
+                        wait_for(role, f"Loopback rare vanity appearance {role} step={step}")
+                for role in roles:
+                    (root / role / f"companion-{step + 1}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback rare vanity cleanup {role} step={step + 1}")
+            print("Verified live rare mask and robe appearance replacement and removal", flush=True)
+            return
         rare_wings = os.environ.get("XIANXIA_TEST_RARE_WINGS_ONLY") == "1"
         if companions and (rare_wings or os.environ.get("XIANXIA_TEST_CLOUD_BOTTLE_JUMP_ONLY") == "1"):
             roles = ("server", "Reader0", "Reader1")
