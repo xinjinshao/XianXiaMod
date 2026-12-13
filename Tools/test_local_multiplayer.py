@@ -1390,19 +1390,20 @@ def run(engine, dotnet, package, readers, world):
 
         if companions and os.environ.get("XIANXIA_TEST_MOONBONE_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
-            for role in roles[1:]:
-                (root / role / "companion-58.enabled").touch()
-            for role in roles[1:]:
-                wait_for(role, f"Loopback moonbone ready {role}")
-            (root / "server" / "companion-58.enabled").touch()
-            for role in roles:
-                wait_for(role, f"Loopback moonbone warning {role} left")
-                wait_for(role, f"Loopback moonbone combo {role} left after target switched right")
-            for role in roles:
-                (root / role / "companion-59.enabled").touch()
-            for role in roles:
-                wait_for(role, f"Loopback moonbone cleanup {role}")
-            print("Verified live Moonbone Cultivator warning, dash, and bolt", flush=True)
+            for step, outcome in ((58, "dodge"), (60, "hit")):
+                for role in roles[1:]:
+                    (root / role / f"companion-{step}.enabled").touch()
+                for role in roles[1:]:
+                    wait_for(role, f"Loopback moonbone ready {role} step={step}")
+                (root / "server" / f"companion-{step}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback moonbone warning {role} left step={step}")
+                    wait_for(role, f"Loopback moonbone {outcome} {role} target=")
+                for role in roles:
+                    (root / role / f"companion-{step + 1}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback moonbone cleanup {role} step={step + 1}")
+            print("Verified live Moonbone Cultivator combo dodge and hit", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_LARVA_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")

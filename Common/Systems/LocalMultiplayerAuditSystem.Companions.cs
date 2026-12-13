@@ -145,9 +145,10 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionCultivatorStep = 50;
     private const int CompanionLarvaStep = 56;
     private const int CompanionMoonboneStep = 58;
+    private const int CompanionMoonboneHitStep = 60;
     private bool companionLockedAttackSpawned, companionLockedAttackWarned;
     private bool companionLarvaLeapt, companionLarvaSlowSeen;
-    private bool companionMoonboneBolt, companionMoonboneDash;
+    private bool companionMoonboneBolt, companionMoonboneDash, companionMoonbonePastLane, companionMoonboneClean;
     private int companionLarvaPostLeapFrames;
     private const int CompanionCultivatorDodgeStep = 52;
     private const int CompanionCultivatorCoverStep = 54;
@@ -1393,8 +1394,14 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void CheckCompanionLockedAttack(Player owner, Player peer, Player local)
     {
         bool moonbone = companionStep >= CompanionMoonboneStep;
+        bool moonboneHit = companionStep == CompanionMoonboneHitStep;
         string enemy = moonbone ? "moonbone" : "larva";
         bool IsAuditNpc(NPC npc) => moonbone ? LoopbackCompanionTarget.IsMoonbone(npc) : LoopbackCompanionTarget.IsLarva(npc);
+        int disorder = ModContent.BuffType<Content.Buffs.SpiritualPressureDisorderBuff>();
+        Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
+        bool IsMoonboneBolt(Projectile bolt) => bolt.ModProjectile is BossSpiritBoltProjectile && bolt.damage == 80
+            && Vector2.DistanceSquared(bolt.velocity, new Vector2(-9f, 0f)) < 0.25f
+            && System.Math.Abs(bolt.Center.Y - origin.Y) < 12f;
         if (companionStep % 2 != 0)
         {
             if (local == null)
@@ -1405,21 +1412,30 @@ public sealed partial class LocalMultiplayerAuditSystem
                     npc.active = false;
                     NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
                 }
+                if (moonbone)
+                    foreach (Projectile bolt in Main.ActiveProjectiles)
+                        if (IsMoonboneBolt(bolt)) bolt.Kill();
             }
             else if (companionReturnPosition is { } position)
             {
                 PinCompanionPlayer(local, position);
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
-            Report($"Loopback {enemy} cleanup {role}");
-            role = null;
+            Report(moonbone ? $"Loopback moonbone cleanup {role} step={companionStep}" : $"Loopback larva cleanup {role}");
+            if (companionStep == CompanionMoonboneStep + 1)
+            {
+                companionMoonboneBolt = companionMoonboneDash = companionMoonbonePastLane = companionMoonboneClean = false;
+                companionLockedAttackSpawned = companionLockedAttackWarned = false;
+                companionPositionFrames = 0;
+                companionStep++;
+            }
+            else role = null;
             return;
         }
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
-        Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
         Vector2 left = origin - new Vector2(112f, 0f), right = origin + new Vector2(112f, 0f);
         Vector2 observer = origin + new Vector2(0f, 112f);
-        Vector2 target = companionLockedAttackWarned ? right : left;
+        Vector2 target = companionLockedAttackWarned && !moonboneHit ? right : left;
         if (companionLarvaLeapt)
         {
             foreach (NPC npc in Main.ActiveNPCs)
@@ -1433,10 +1449,21 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             companionReturnPosition ??= local.Center;
             PinCompanionPlayer(local, local == owner ? target : observer);
+            if (moonbone && companionPositionFrames == 0)
+            {
+                local.ConsumedLifeCrystals = 15;
+                local.statLife = local.statLifeMax2 = CompanionCultivatorLife;
+                local.immune = false;
+                local.immuneTime = 0;
+                System.Array.Clear(local.hurtCooldowns);
+                local.ClearBuff(disorder);
+                NetMessage.SendData(MessageID.PlayerLifeMana, number: local.whoAmI);
+                NetMessage.SendData(MessageID.PlayerBuffs, number: local.whoAmI);
+            }
             if (++companionPositionFrames % 5 == 0)
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             if (companionPositionFrames == 120)
-                Report($"Loopback {enemy} ready {role}");
+                Report(moonbone ? $"Loopback moonbone ready {role} step={companionStep}" : $"Loopback larva ready {role}");
         }
         else
         {
@@ -1460,6 +1487,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionLockedAttackSpawned = true;
                 return;
             }
+        }
+        if (moonbone && !companionMoonboneClean)
+        {
+            if (owner.statLife != CompanionCultivatorLife || peer.statLife != CompanionCultivatorLife
+                || owner.HasBuff(disorder) || peer.HasBuff(disorder)) return;
+            companionMoonboneClean = true;
         }
         if (companionLarvaLeapt)
         {
@@ -1509,24 +1542,30 @@ public sealed partial class LocalMultiplayerAuditSystem
                     return;
                 }
                 companionLockedAttackWarned = true;
-                Report($"Loopback {enemy} warning {role} left");
+                Report(moonbone ? $"Loopback moonbone warning {role} left step={companionStep}" : $"Loopback larva warning {role} left");
             }
             if (moonbone)
             {
                 companionMoonboneDash |= Vector2.DistanceSquared(npc.velocity, new Vector2(-12f, 0f)) < 0.36f;
                 foreach (Projectile bolt in Main.ActiveProjectiles)
                 {
-                    if (bolt.ModProjectile is BossSpiritBoltProjectile && bolt.damage == 80
-                        && Vector2.DistanceSquared(bolt.velocity, new Vector2(-9f, 0f)) < 0.25f
-                        && System.Math.Abs(bolt.Center.Y - origin.Y) < 12f)
+                    if (IsMoonboneBolt(bolt))
                     {
                         companionMoonboneBolt = true;
-                        break;
+                        companionMoonbonePastLane |= bolt.Center.X < left.X - 32f;
                     }
                 }
+                bool hurt = owner.statLife < CompanionCultivatorLife;
+                bool debuffed = owner.HasBuff(disorder);
+                if (peer.statLife < CompanionCultivatorLife || peer.HasBuff(disorder) || (!moonboneHit && (hurt || debuffed)))
+                {
+                    FailWipe($"unexpected Moonbone attack victim: target={owner.statLife}, observer={peer.statLife}");
+                    return;
+                }
                 if (!companionMoonboneDash || !companionMoonboneBolt
-                    || Vector2.DistanceSquared(owner.Center, right) > 16f * 16f) return;
-                Report($"Loopback moonbone combo {role} left after target switched right");
+                    || Vector2.DistanceSquared(owner.Center, target) > 16f * 16f
+                    || !(moonboneHit ? hurt && debuffed : companionMoonbonePastLane)) return;
+                Report($"Loopback moonbone {(moonboneHit ? "hit" : "dodge")} {role} target={owner.statLife} debuff={debuffed} observer={peer.statLife}");
                 companionStep++;
                 return;
             }
