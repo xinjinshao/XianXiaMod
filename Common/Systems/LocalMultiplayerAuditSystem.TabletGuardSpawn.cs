@@ -59,17 +59,18 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             companionReturnPosition ??= local.Center;
             Vector2 destination = new(x * 16 + (local == owner ? -16 : 16), y * 16 - local.height / 2f);
-            if (local == owner && tabletLootReported && (TabletLootMarker("pickup")
+            if (tabletLootReported && TabletLootMarker("contest"))
+            {
+                Item contested = FirstTabletLoot();
+                if (contested != null)
+                    destination = contested.Center + (TabletContestReleased()
+                        ? Vector2.Zero : new Vector2(local == owner ? -64 : 64, 0));
+            }
+            else if (local == owner && tabletLootReported && (TabletLootMarker("pickup")
                 || TabletLootMarker("capacity") && !TabletLootMarker("space")))
             {
-                int decree = ModContent.ItemType<BrokenDecreeItem>();
-                int jade = ModContent.ItemType<BrokenHeavenJade>();
-                foreach (Item item in Main.ActiveItems)
-                {
-                    if (item.type != decree && item.type != jade) continue;
-                    destination = item.Center;
-                    break;
-                }
+                Item drop = FirstTabletLoot();
+                if (drop != null) destination = drop.Center;
             }
             PinCompanionPlayer(local, destination);
             local.immune = true;
@@ -212,7 +213,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         bool testCapacity = TabletLootMarker("capacity");
         if (testCapacity && !CheckTabletLootCapacity(server, owner, peer, decree, jade)) return;
-        if (tabletCapacityPicked)
+        if (TabletLootMarker("contest"))
+        {
+            if (!CheckTabletLootContest(server, owner, peer, decree, jade)) return;
+        }
+        else if (tabletCapacityPicked)
         {
             if (!RestoreTabletLootInventory(server, owner)) return;
         }
@@ -267,6 +272,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         tabletLootDefeated = tabletLootReported = false;
         tabletCapacityReady = tabletCapacityPicked = false;
         tabletCapacityStable = 0;
+        tabletContestStaged = false;
+        tabletContestReleaseAt = null;
     }
 
     private static int CountTabletInventory(Player player, int type)

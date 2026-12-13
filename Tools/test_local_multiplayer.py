@@ -1480,6 +1480,9 @@ def run(engine, dotnet, package, readers, world):
             if os.environ.get("XIANXIA_TEST_TABLET_GUARD_LOOT") == "1":
                 pickup = os.environ.get("XIANXIA_TEST_TABLET_GUARD_PICKUP") == "1"
                 capacity = pickup and os.environ.get("XIANXIA_TEST_TABLET_GUARD_CAPACITY") == "1"
+                contest = pickup and os.environ.get("XIANXIA_TEST_TABLET_GUARD_CONTEST") == "1"
+                if capacity and contest:
+                    raise ValueError("Run Tablet Guard capacity and pickup contest as separate scenarios")
                 found = set()
                 for cycle in range(16):
                     for role in roles:
@@ -1502,7 +1505,26 @@ def run(engine, dotnet, package, readers, world):
                             (root / role / f"tablet-loot-{cycle}-space.enabled").touch()
                         for role in roles:
                             wait_for(role, f"Loopback tablet loot space {role} cycle={cycle}")
-                    if pickup:
+                    if contest and (decree != "0" or jade != "0"):
+                        for role in roles:
+                            (root / role / f"tablet-loot-{cycle}-contest.enabled").touch()
+                        for role in roles:
+                            wait_for(role, f"Loopback tablet loot staged {role} cycle={cycle}")
+                        release = str(int(time.time() * 1000) + 2000)
+                        for role in roles:
+                            marker = root / role / f"tablet-loot-{cycle}-release.txt"
+                            temporary_marker = marker.with_suffix(".tmp")
+                            temporary_marker.write_text(release, encoding="ascii")
+                            temporary_marker.replace(marker)
+                        prefix = f"Loopback tablet loot contested server cycle={cycle} split="
+                        wait_for("server", prefix)
+                        server_log = (root / "server.log").read_text(encoding="utf8", errors="replace")
+                        split = re.search(re.escape(prefix) + r"([0-2](?:-[0-2]){3})", server_log).group(1)
+                        for role in roles[1:]:
+                            (root / role / f"tablet-loot-{cycle}-split-{split}.enabled").touch()
+                        for role in roles[1:]:
+                            wait_for(role, f"Loopback tablet loot contested {role} cycle={cycle} split={split}")
+                    elif pickup:
                         for role in roles:
                             (root / role / f"tablet-loot-{cycle}-pickup.enabled").touch()
                         for role in roles:
