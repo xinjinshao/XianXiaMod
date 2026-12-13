@@ -839,6 +839,10 @@ def run(engine, dotnet, package, readers, world):
     unlocked = summon_threshold or last_summon or "--summons-unlocked" in sys.argv
     starter_awakening = "--starter-natural-awakening" in sys.argv
     starter_natural_slime = starter_awakening or "--starter-natural-slime" in sys.argv
+    starter_enemy = os.environ.get("XIANXIA_TEST_STARTER_ENEMY", "slime") if starter_natural_slime else "slime"
+    if starter_enemy not in ("slime", "worm", "bat") or (starter_awakening and starter_enemy != "slime"):
+        raise ValueError("Invalid starter enemy for the requested audit")
+    starter_material, starter_stack_max = ("stone", 2) if starter_enemy == "worm" else ("gel", 2 if starter_enemy == "bat" else 3)
     fishing_crate_moonbone = "--fishing-crate-moonbone" in sys.argv
     fishing_restart = "--fishing-restart" in sys.argv
     fishing_hardmode_sites = [site for site in ("star-abyss", "thunder", "sect", "heaven") if f"--fishing-{site}" in sys.argv]
@@ -1092,6 +1096,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "fishing-crate-moonbone.enabled").touch()
             if starter_natural_slime:
                 (save / "starter-natural-slime.enabled").touch()
+                if starter_enemy != "slime":
+                    (save / "starter-enemy.txt").write_text(starter_enemy, encoding="ascii")
             if starter_awakening:
                 (save / "starter-natural-awakening.enabled").touch()
             if summon_threshold:
@@ -2777,22 +2783,22 @@ def run(engine, dotnet, package, readers, world):
                     for name in roles:
                         (root / name / f"start-natural-vein-{cycle}.enabled").touch()
                     for name in roles:
-                        wait_for(name, f"Loopback starter slime spawned {name} cycle={cycle}", timeout=360)
+                        wait_for(name, f"Loopback starter {starter_enemy} spawned {name} cycle={cycle}", timeout=360)
                     for name in roles:
                         (root / name / f"defeat-natural-slime-{cycle}.enabled").touch()
                     amounts = []
                     for name in roles:
-                        prefix = f"Loopback starter slime gel {name} cycle={cycle} stack="
+                        prefix = f"Loopback starter {starter_enemy} {starter_material} {name} cycle={cycle} stack="
                         wait_for(name, prefix)
                         log = (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                         amounts.append(int(re.search(re.escape(prefix) + r"(\d+)", log)[1]))
-                    if len(set(amounts)) != 1 or not 1 <= amounts[0] <= 3:
-                        raise RuntimeError(f"Starter slime gel disagrees across peers: {amounts}")
+                    if len(set(amounts)) != 1 or not 1 <= amounts[0] <= starter_stack_max:
+                        raise RuntimeError(f"Starter {starter_enemy} {starter_material} disagrees across peers: {amounts}")
                     collected += amounts[0]
                     for name in roles:
                         (root / name / f"pickup-natural-gel-{cycle}.enabled").touch()
                     for name in roles:
-                        wait_for(name, f"Loopback starter slime gel pickup {name} cycle={cycle} collector={collected} observer=0")
+                        wait_for(name, f"Loopback starter {starter_enemy} {starter_material} pickup {name} cycle={cycle} collector={collected} observer=0")
                     if collected >= 2:
                         break
                 if starter_awakening:
@@ -2819,7 +2825,7 @@ def run(engine, dotnet, package, readers, world):
                         wait_for(name, f"Loopback starter talisman awakened {name} stage=1 observer=0")
                     print(f"Verified mining three stones, natural gel pickup of {collected}, harvesting {wood_amounts[0]} wood, workbench placement, talisman crafting and authoritative awakening", flush=True)
                     return
-                print(f"Verified natural starter slime and gel pickup of {collected} on server and both clients", flush=True)
+                print(f"Verified starter {starter_enemy} and {starter_material} pickup of {collected} on server and both clients", flush=True)
                 return
             for step in range(12):
                 for name in roles:

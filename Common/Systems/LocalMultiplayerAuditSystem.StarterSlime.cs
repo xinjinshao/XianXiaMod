@@ -22,6 +22,9 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int naturallySpawnedSlime = -1, naturalSlimeTicks, naturalVeinCandidates;
     private int naturalGelDropCount, naturalGelStableTicks;
     private int naturalGelCycle, naturalGelCollected;
+    private int starterEnemyType, starterMaterialType, starterMaterialMax;
+    private string starterEnemyName;
+    private int starterMaterialAttempts;
     private bool starterReadyToCraft, starterSeamReported, starterTalismanCrafted, starterTalismanUsed;
     private bool starterSuppliesReported, starterCraftReported;
     private bool starterBenchCrafted, starterBenchPlaced;
@@ -49,6 +52,20 @@ public sealed partial class LocalMultiplayerAuditSystem
         int x = Main.spawnTileX, y = Main.spawnTileY;
         if (!naturalSlimePrepared)
         {
+            string enemyPath = Path.Combine(root, "starter-enemy.txt");
+            starterEnemyName = File.Exists(enemyPath) ? File.ReadAllText(enemyPath).Trim() : "slime";
+            (starterEnemyType, starterMaterialType, starterMaterialMax) = starterEnemyName switch
+            {
+                "worm" => (ModContent.NPCType<ShatteredJadeWorm>(), ModContent.ItemType<LowGradeSpiritStone>(), 2),
+                "bat" => (ModContent.NPCType<TalismanBat>(), ModContent.ItemType<SpiritGel>(), 2),
+                "slime" => (ModContent.NPCType<WanderingSpiritSlime>(), ModContent.ItemType<SpiritGel>(), 3),
+                _ => (0, 0, 0),
+            };
+            if (starterEnemyType == 0 || (starterEnemyName != "slime" && File.Exists(Path.Combine(root, "starter-natural-awakening.enabled"))))
+            {
+                FailWipe("Invalid starter enemy for the requested audit");
+                return;
+            }
             if (Main.hardMode || Main.player.Take(2).Any(player =>
                 player.GetModPlayer<XianXiaPlayer>().cultivationStage != CultivationStage.None))
             {
@@ -72,7 +89,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
             }
             for (int slot = 0; slot < 2; slot++)
-                naturalGelBaseline[slot] = StarterGelCount(Main.player[slot]);
+                naturalGelBaseline[slot] = StarterMaterialCount(Main.player[slot], starterMaterialType);
             naturalSlimePrepared = true;
         }
         if (!server)
@@ -88,6 +105,22 @@ public sealed partial class LocalMultiplayerAuditSystem
             naturalSlimeTicks = 0;
             return;
         }
+        if (server && starterEnemyName != "slime" && naturallySpawnedSlime < 0)
+        {
+            if (++starterMaterialAttempts > 16)
+            {
+                FailWipe($"Starter {starterEnemyName} did not produce its material in sixteen kills");
+                return;
+            }
+            naturallySpawnedSlime = NPC.NewNPC(new EntitySource_Misc("XianXiaStarterMaterialAudit"),
+                (x + 8) * 16, y * 16, starterEnemyType);
+            if (naturallySpawnedSlime < 0 || naturallySpawnedSlime >= Main.maxNPCs)
+            {
+                FailWipe($"Could not allocate starter {starterEnemyName}");
+                return;
+            }
+            NetMessage.SendData(MessageID.SyncNPC, number: naturallySpawnedSlime);
+        }
         if (server && !naturalSlimeSeen && naturalGelCycle == 0 && SpiritTideEnemies.InspectSpawn is null
             && naturallySpawnedSlime < 0)
         {
@@ -100,19 +133,19 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
 
-        int slime = ModContent.NPCType<WanderingSpiritSlime>();
         if (!naturalSlimeSeen)
         {
-            if (server ? naturallySpawnedSlime < 0 : !NPC.AnyNPCs(slime)) return;
-            Report($"Loopback starter slime spawned {role} cycle={naturalGelCycle}");
+            if (server ? naturallySpawnedSlime < 0 : !NPC.AnyNPCs(starterEnemyType)) return;
+            Report($"Loopback starter {starterEnemyName} spawned {role} cycle={naturalGelCycle}");
             naturalSlimeSeen = true;
             naturalSlimeTicks = 0;
         }
         if (!File.Exists(Path.Combine(root, $"defeat-natural-slime-{naturalGelCycle}.enabled"))) return;
         if (server && !naturalSlimeDefeated)
         {
+            if (naturallySpawnedSlime < 0) return;
             NPC npc = Main.npc[naturallySpawnedSlime];
-            if (!npc.active || npc.type != slime)
+            if (!npc.active || npc.type != starterEnemyType)
             {
                 FailWipe("tracked starter slime disappeared before defeat");
                 return;
@@ -125,36 +158,41 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
+            if (starterEnemyName != "slime" && !Main.item.Any(item => item.active && item.type == starterMaterialType))
+            {
+                Report($"Loopback starter {starterEnemyName} no material server");
+                naturallySpawnedSlime = -1;
+                return;
+            }
             naturalSlimeDefeated = true;
         }
 
-        int gel = ModContent.ItemType<SpiritGel>();
-        Item[] drops = Main.item.Where(item => item.active && item.type == gel).ToArray();
+        Item[] drops = Main.item.Where(item => item.active && item.type == starterMaterialType).ToArray();
         if (naturalGelDropCount == 0)
         {
             if (drops.Length == 0) return;
-            if (drops.Length != 1 || drops[0].stack is < 1 or > 3)
+            if (drops.Length != 1 || drops[0].stack < 1 || drops[0].stack > starterMaterialMax)
             {
                 FailWipe("starter slime produced an unexpected gel drop");
                 return;
             }
             naturalGelDropCount = drops[0].stack;
             naturalSlimeTicks = 0;
-            Report($"Loopback starter slime gel {role} cycle={naturalGelCycle} stack={naturalGelDropCount}");
+            Report($"Loopback starter {starterEnemyName} {StarterMaterialLabel} {role} cycle={naturalGelCycle} stack={naturalGelDropCount}");
         }
         if (!File.Exists(Path.Combine(root, $"pickup-natural-gel-{naturalGelCycle}.enabled"))) return;
         if (!server && role == "Reader0" && drops.Length == 1)
             Main.LocalPlayer.Center = drops[0].Center;
 
-        int collector = StarterGelCount(Main.player[0]) - naturalGelBaseline[0];
-        int observer = StarterGelCount(Main.player[1]) - naturalGelBaseline[1];
+        int collector = StarterMaterialCount(Main.player[0], starterMaterialType) - naturalGelBaseline[0];
+        int observer = StarterMaterialCount(Main.player[1], starterMaterialType) - naturalGelBaseline[1];
         if (drops.Length != 0 || collector != naturalGelCollected + naturalGelDropCount || observer != 0)
         {
             naturalGelStableTicks = 0;
             return;
         }
         if (++naturalGelStableTicks < 20) return;
-        Report($"Loopback starter slime gel pickup {role} cycle={naturalGelCycle} collector={collector} observer=0");
+        Report($"Loopback starter {starterEnemyName} {StarterMaterialLabel} pickup {role} cycle={naturalGelCycle} collector={collector} observer=0");
         if (!File.Exists(Path.Combine(root, "starter-natural-awakening.enabled")))
         {
             role = null;
@@ -415,11 +453,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         return crafted;
     }
 
-    private static int StarterGelCount(Player player)
-    {
-        int gel = ModContent.ItemType<SpiritGel>();
-        return player.inventory.Take(58).Where(item => item.type == gel).Sum(item => item.stack);
-    }
+    private string StarterMaterialLabel => starterEnemyName == "worm" ? "stone" : "gel";
+
+    private static int StarterGelCount(Player player) => StarterMaterialCount(player, ModContent.ItemType<SpiritGel>());
+
+    private static int StarterMaterialCount(Player player, int type)
+        => player.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
 
     private void PrepareNaturalStarterVein(int x, int y)
     {
@@ -452,7 +491,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         SpiritTideEnemies.InspectSpawnCandidate = (_, _) => naturalVeinCandidates++;
         SpiritTideEnemies.InspectSpawn = (npc, source) =>
         {
-            if (npc.type != ModContent.NPCType<WanderingSpiritSlime>() || source is not EntitySource_SpawnNPC
+            if (npc.type != starterEnemyType || source is not EntitySource_SpawnNPC
                 || !Main.player.Take(2).Any(actor => ShallowSpiritVeinsBiome.CountNearbyTiles(actor) >= ShallowSpiritVeinsBiome.RequiredTiles))
                 return;
             naturallySpawnedSlime = npc.whoAmI;
