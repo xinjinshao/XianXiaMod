@@ -76,7 +76,7 @@ public sealed partial class ClientSaveAuditSystem
         return true;
     }
 
-    private static bool CheckMonumentTexture(string name, int type, HashSet<Texture2D> distinctTextures)
+    internal static bool CheckMonumentTexture(string name, int type, HashSet<Texture2D> distinctTextures)
     {
         Main.instance.LoadTiles(type);
         Texture2D texture = TextureAssets.Tile[type].Value;

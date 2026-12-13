@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -9,9 +11,22 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private const int DecorationPlacementStart = 172;
     private const int DecorationPlacementEnd = DecorationPlacementStart + 4;
+    private const int MonumentPlacementStart = 190;
+    private const int MonumentBreakStep = MonumentPlacementStart + 12;
+    private const int MonumentPlacementEnd = MonumentBreakStep + 1;
     private const int DecorationPlacementSlot = 0;
+    private static readonly string[] MonumentPlacementNames =
+    [
+        "SpiritVeinWyrmMonument", "GardenWardenMonument", "BlackFurnaceIronGolemMonument",
+        "TribulationCloudAvatarMonument", "ThunderMarshJiaoMonument", "AbyssalStarWombMonument",
+        "FormlessSwordSoulMonument", "GreenwoodMedicineKingEchoMonument", "HeavenTabletGuardianMonument",
+        "BrokenHeavenInspectorMonument", "MoonboneImmortalMonument", "OldHeavenDaoCoreMonument"
+    ];
+    private readonly HashSet<Texture2D> placedMonumentTextures = new();
     private Item decorationPlacementOriginal;
     private int decorationPlacementSelection;
+    private bool IsMonumentPlacement => companionStep >= MonumentPlacementStart;
+    private int PlacementIndex => companionStep - (IsMonumentPlacement ? MonumentPlacementStart : DecorationPlacementStart);
 
     private static Point GetDecorationPlacementTarget(int index) =>
         new(Main.spawnTileX + 8 + 4 * index, Main.spawnTileY - 33);
@@ -20,9 +35,10 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         if (phase != Phase.Companions || player != Main.LocalPlayer || player.whoAmI != 0
             || decorationPlacementOriginal == null || companionPositionFrames < 3
-            || companionStep is < DecorationPlacementStart or >= DecorationPlacementEnd) return;
+            || companionStep is not (>= DecorationPlacementStart and < DecorationPlacementEnd
+                or >= MonumentPlacementStart and < MonumentBreakStep)) return;
 
-        Point target = GetDecorationPlacementTarget(companionStep - DecorationPlacementStart);
+        Point target = GetDecorationPlacementTarget(PlacementIndex);
         player.selectedItem = DecorationPlacementSlot;
         Player.tileTargetX = target.X;
         Player.tileTargetY = target.Y;
@@ -35,7 +51,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void CheckRareDecorationPlacement(bool server, Player owner, Player peer, Player local)
     {
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
-        if (companionStep == DecorationPlacementEnd)
+        if (companionStep is DecorationPlacementEnd or MonumentPlacementEnd)
         {
             if (local == owner)
             {
@@ -49,9 +65,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
 
-        int index = companionStep - DecorationPlacementStart;
+        if (companionStep == MonumentBreakStep)
+        {
+            CheckPlacedMonumentDrops(server, owner, local);
+            return;
+        }
+        int index = PlacementIndex;
         Point target = GetDecorationPlacementTarget(index);
-        string name = DecorationNames[index];
+        string name = (IsMonumentPlacement ? MonumentPlacementNames : DecorationNames)[index];
         int type = Mod.Find<ModTile>(name + "Tile").Type;
         int item = Mod.Find<ModItem>(name).Type;
         if (server && companionPositionFrames == 0)
@@ -97,6 +118,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         Item held = owner.inventory[DecorationPlacementSlot];
         if (frame >= 30 && complete && held.type == item && held.stack == 1)
         {
+            if (!server && IsMonumentPlacement && !ClientSaveAuditSystem.CheckMonumentTexture(name, type, placedMonumentTextures))
+            {
+                FailWipe($"Unexpected client texture for {name} on {role}");
+                return;
+            }
             Report($"Loopback decoration placement {role} {name} stack=1");
             companionPositionFrames = 0;
             companionStep++;
@@ -104,5 +130,48 @@ public sealed partial class LocalMultiplayerAuditSystem
         else if (frame == (local == owner ? 300 : 3000))
             FailWipe($"Placement failed for {name} on {role}: complete={complete}, item={held.type}, stack={held.stack}, "
                 + $"position={owner.Center}, target={Player.tileTargetX}/{Player.tileTargetY}, animation={owner.itemAnimation}");
+    }
+
+    private void CheckPlacedMonumentDrops(bool server, Player owner, Player local)
+    {
+        // Move the placer away before dismantling so automatic pickup cannot consume the world evidence.
+        Vector2 staging = GetDecorationPlacementTarget(0).ToVector2() * 16 + new Vector2(-160, 96);
+        if (local == owner)
+        {
+            PinCompanionPlayer(owner, staging);
+            if (companionPositionFrames % 5 == 0)
+                NetMessage.SendData(MessageID.PlayerControls, number: owner.whoAmI);
+        }
+        if (server && companionPositionFrames == 0 && Vector2.DistanceSquared(owner.Center, staging) > 64 * 64) return;
+
+        bool ready = true;
+        for (int i = 0; i < MonumentPlacementNames.Length; i++)
+        {
+            Point target = GetDecorationPlacementTarget(i);
+            if (server && companionPositionFrames == 0)
+            {
+                WorldGen.KillTile(target.X + 1, target.Y - 1);
+                WorldGen.KillTile(target.X + 1, target.Y - 1);
+                NetMessage.SendTileSquare(-1, target.X, target.Y - 2, 2, 3);
+            }
+            for (int x = 0; x < 2; x++)
+            for (int y = -2; y <= 0; y++)
+                ready &= !Main.tile[target.X + x, target.Y + y].HasTile;
+
+            int item = Mod.Find<ModItem>(MonumentPlacementNames[i]).Type;
+            int units = 0;
+            foreach (Item drop in Main.ActiveItems)
+                if (drop.type == item) units += drop.stack;
+            if (units > 1)
+            {
+                FailWipe($"Duplicate monument drop on {role}: {MonumentPlacementNames[i]}");
+                return;
+            }
+            ready &= units == 1;
+        }
+        if (++companionPositionFrames < 15 || !ready) return;
+        Report($"Loopback monument removal {role} count={MonumentPlacementNames.Length}");
+        companionPositionFrames = 0;
+        companionStep++;
     }
 }

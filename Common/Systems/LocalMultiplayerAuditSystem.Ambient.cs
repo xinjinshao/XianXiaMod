@@ -25,7 +25,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     public override void ModifyScreenPosition()
     {
-        if (phase == Phase.Companions && role != null && companionStep >= RareLampVisualStart)
+        if (phase == Phase.Companions && role != null && companionStep is >= RareLampVisualStart and <= RareLampVisualOn)
         {
             Main.screenPosition = RareLampVisualOrigin.ToVector2() * 16
                 - new Vector2(Main.screenWidth, Main.screenHeight) * 0.5f;
@@ -44,7 +44,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     public override void PostDrawInterface(Microsoft.Xna.Framework.Graphics.SpriteBatch spriteBatch)
     {
-        if (phase == Phase.Companions && role != null && companionStep >= RareLampVisualStart)
+        if (phase == Phase.Companions && role != null && companionStep is >= RareLampVisualStart and <= RareLampVisualOn)
         {
             CaptureRareLampFrame(spriteBatch.GraphicsDevice);
             return;

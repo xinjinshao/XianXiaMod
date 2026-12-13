@@ -1001,6 +1001,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "rare-decorations-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_DECORATION_PLACEMENT") == "1":
                 (save / "rare-decoration-placement.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_MONUMENT_PLACEMENT") == "1":
+                (save / "monument-placement.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_LAMP_VISUAL") == "1":
                 (save / "rare-lamp-visual.enabled").touch()
         elif pills:
@@ -1440,19 +1442,34 @@ def run(engine, dotnet, package, readers, world):
                     wait_for(role, f"Loopback rare lamp visual {role} step={step}")
             print("Verified the rare lamp lights the scene on both rendered clients", flush=True)
             return
-        if companions and os.environ.get("XIANXIA_TEST_RARE_DECORATION_PLACEMENT") == "1":
+        monuments = os.environ.get("XIANXIA_TEST_MONUMENT_PLACEMENT") == "1"
+        if companions and (monuments or os.environ.get("XIANXIA_TEST_RARE_DECORATION_PLACEMENT") == "1"):
             roles = ("server", "Reader0", "Reader1")
-            names = ("SpiritVeinWyrmTrophy", "AbyssalStarWombLamp", "MedicineKingCauldronDecoration", "SilentTabletDecoration")
-            for step, name in enumerate(names, 172):
+            if monuments:
+                names = tuple(boss + "Monument" for boss in (
+                    "SpiritVeinWyrm", "GardenWarden", "BlackFurnaceIronGolem", "TribulationCloudAvatar",
+                    "ThunderMarshJiao", "AbyssalStarWomb", "FormlessSwordSoul", "GreenwoodMedicineKingEcho",
+                    "HeavenTabletGuardian", "BrokenHeavenInspector", "MoonboneImmortal", "OldHeavenDaoCore"))
+            else:
+                names = ("SpiritVeinWyrmTrophy", "AbyssalStarWombLamp", "MedicineKingCauldronDecoration", "SilentTabletDecoration")
+            start = 190 if monuments else 172
+            for step, name in enumerate(names, start):
                 for role in roles:
                     (root / role / f"companion-{step}.enabled").touch()
                 for role in roles:
                     wait_for(role, f"Loopback decoration placement {role} {name} stack=1")
+            end = start + len(names)
+            if monuments:
+                for role in roles:
+                    (root / role / f"companion-{end}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback monument removal {role} count={len(names)}")
+                end += 1
             for role in roles:
-                (root / role / "companion-176.enabled").touch()
+                (root / role / f"companion-{end}.enabled").touch()
             for role in roles:
                 wait_for(role, f"Loopback decoration placement {role} restored")
-            print("Verified all four rare decorations through live hotbar placement", flush=True)
+            print(f"Verified live hotbar placement for {len(names)} decorations", flush=True)
             return
         saved_pet = os.environ.get("XIANXIA_TEST_SAVED_RARE_PET")
         if companions and saved_pet in ("golem", "tablet"):

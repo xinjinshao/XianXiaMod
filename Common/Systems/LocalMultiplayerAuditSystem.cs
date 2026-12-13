@@ -157,7 +157,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             phase = Phase.Companions;
             companionSummonedPuppet = File.Exists(Path.Combine(root, "summoned-puppet.enabled"));
             companionSummonedShard = File.Exists(Path.Combine(root, "summoned-shard.enabled"));
-            companionStep = File.Exists(Path.Combine(root, "rare-lamp-visual.enabled")) ? RareLampVisualStart
+            companionStep = File.Exists(Path.Combine(root, "monument-placement.enabled")) ? MonumentPlacementStart
+                : File.Exists(Path.Combine(root, "rare-lamp-visual.enabled")) ? RareLampVisualStart
                 : File.Exists(Path.Combine(root, "rare-decoration-placement.enabled")) ? DecorationPlacementStart
                 : File.Exists(Path.Combine(root, "saved-rare-pet.enabled")) ? SavedRarePetStep
                 : File.Exists(Path.Combine(root, "rare-decorations-only.enabled")) ? CompanionDecorationStep
