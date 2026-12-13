@@ -108,7 +108,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             companionReturnPosition ??= local.Center;
             int column = floor.X + (local == owner ? -2 : 2);
-            PinCompanionPlayer(local, new Vector2(column * 16 + 8, floor.Y * 16 - local.height / 2f));
+            if (!shallowBatDodgeStarted || local != owner)
+                PinCompanionPlayer(local, new Vector2(column * 16 + 8, floor.Y * 16 - local.height / 2f));
             if (!shallowContactArmed || shallowContactDone)
             {
                 local.immune = true;

@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -37,6 +38,9 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int shallowBatWallFrames;
     private bool shallowBatImpact, shallowBatImpactSeen;
     private int shallowBatImpactStable;
+    private bool shallowBatDodge, shallowBatDodgeStarted, shallowBatDodgePassed;
+    private int shallowBatDodgeStable, shallowBatDodgeMoveTicks;
+    private Vector2 shallowBatDodgeOrigin, shallowBatDodgeDirection;
 
     private const int ShallowBatWallHeight = 5;
     private static int ShallowBatWallX(Point floor) => floor.X + 2;
@@ -164,12 +168,18 @@ public sealed partial class LocalMultiplayerAuditSystem
         Report($"Loopback shallow bat impact collision server id={bolt.identity} lifetime={bolt.timeLeft}");
     }
 
-    private void CheckShallowBatShot(TalismanBat bat, bool server, string shared)
+    private void CheckShallowBatShot(TalismanBat bat, Player owner, bool server, string shared)
     {
         shallowBatBoltFile ??= Path.Combine(shared, "shallow-contact-bolt.txt");
         if (!shallowBatWarningSeen && bat.ShotWarningTicks > 0)
         {
             shallowBatWarningSeen = true;
+            if (shallowBatDodge)
+            {
+                shallowBatDodgeOrigin = owner.Center;
+                shallowBatDodgeDirection = (owner.Center - bat.NPC.Center).SafeNormalize(Vector2.UnitY);
+                shallowBatDodgeStarted = role == "Reader0";
+            }
             Report($"Loopback shallow bat warning {role} remaining={bat.ShotWarningTicks}");
         }
         if (!server && shallowBatBolt < 0 && File.Exists(shallowBatBoltFile)
@@ -200,9 +210,45 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         if (shallowBatBoltFile == null || shallowBatBolt >= 0) return;
+        if (shallowBatDodge && (!shallowBatWarningSeen
+            || Vector2.Dot(shallowBatDodgeDirection, projectile.velocity.SafeNormalize(Vector2.Zero)) < 0.99f))
+        {
+            FailWipe("Shallow bat dodge shot did not preserve the warned direction");
+            return;
+        }
         shallowBatBolt = projectile.identity;
         File.WriteAllText(shallowBatBoltFile + ".tmp", $"{shallowBatBolt}");
         File.Move(shallowBatBoltFile + ".tmp", shallowBatBoltFile, true);
+    }
+
+    private void CheckShallowBatDodge(Player owner, Player peer)
+    {
+        if (owner.statLife != ShallowContactLife || peer.statLife != ShallowContactLife)
+        {
+            FailWipe("Shallow bat dodge changed player life");
+            return;
+        }
+        if (!shallowBatBoltSeen) return;
+        if (!shallowBatDodgePassed)
+        {
+            foreach (Projectile bolt in Main.ActiveProjectiles)
+            {
+                if (bolt.identity != shallowBatBolt || bolt.owner != Main.maxPlayers
+                    || bolt.ModProjectile is not EnemySpiritBoltProjectile
+                    || Vector2.Dot(bolt.Center - shallowBatDodgeOrigin, shallowBatDodgeDirection) < 8f) continue;
+                if (shallowBatDodgeOrigin.Y - owner.Center.Y < 32f)
+                {
+                    FailWipe(FormattableString.Invariant($"Shallow bat bolt passed the starting position with only {shallowBatDodgeOrigin.Y - owner.Center.Y:0.0} pixels of rise"));
+                    return;
+                }
+                shallowBatDodgePassed = true;
+                Report(FormattableString.Invariant($"Loopback shallow bat dodge passed {role} id={bolt.identity} rise={shallowBatDodgeOrigin.Y - owner.Center.Y:0.0}"));
+                break;
+            }
+        }
+        if (!shallowBatDodgePassed || ++shallowBatDodgeStable < 15) return;
+        shallowContactDone = true;
+        Report($"Loopback shallow bat dodge settled {role} id={shallowBatBolt} life={owner.statLife} observer={peer.statLife}");
     }
 
     internal void RecordShallowBatHit(Player player, Projectile projectile, Player.HurtInfo hit)

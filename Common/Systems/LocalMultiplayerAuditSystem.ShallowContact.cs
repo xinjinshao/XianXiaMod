@@ -23,14 +23,15 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (shallowContactType == 0)
         {
             string target = File.ReadAllText(Path.Combine(Main.SavePath, "shallow-contact.enabled")).Trim();
-            shallowBatShot = target is "bat-shot" or "bat-wall" or "bat-impact";
+            shallowBatShot = target is "bat-shot" or "bat-wall" or "bat-impact" or "bat-dodge";
             shallowBatWall = target == "bat-wall";
             shallowBatImpact = target == "bat-impact";
+            shallowBatDodge = target == "bat-dodge";
             shallowContactType = target switch
             {
                 "" or "slime" => ModContent.NPCType<WanderingSpiritSlime>(),
                 "worm" => ModContent.NPCType<ShatteredJadeWorm>(),
-                "bat" or "bat-shot" or "bat-wall" or "bat-impact" => ModContent.NPCType<TalismanBat>(),
+                "bat" or "bat-shot" or "bat-wall" or "bat-impact" or "bat-dodge" => ModContent.NPCType<TalismanBat>(),
                 _ => 0,
             };
             if (shallowContactType == 0)
@@ -75,7 +76,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!enemy.active || enemy.type != shallowContactType) return;
         if (shallowBatShot)
         {
-            enemy.Center = new Vector2((floor.X + 4) * 16 + 8, floor.Y * 16 - 63);
+            enemy.Center = new Vector2((floor.X + (shallowBatDodge ? 1 : 4)) * 16 + 8,
+                floor.Y * 16 - (shallowBatDodge ? owner.height / 2f : 63));
             enemy.velocity = Vector2.Zero;
             enemy.aiStyle = -1;
             enemy.target = owner.whoAmI;
@@ -93,7 +95,12 @@ public sealed partial class LocalMultiplayerAuditSystem
             Vector2 position = shallowBatShot
                 ? new Vector2((floor.X + (local == owner ? -3 : -10)) * 16 + 8, enemy.Center.Y)
                 : local == owner ? enemy.Center : new Vector2((floor.X + 9) * 16 + 8, floor.Y * 16 - local.height / 2f);
-            PinCompanionPlayer(local, position);
+            if (shallowBatDodge)
+                position = new Vector2((floor.X + (local == owner ? -3 : 10)) * 16 + 8, floor.Y * 16 - local.height / 2f);
+            if (!shallowBatDodgeStarted || local != owner)
+                PinCompanionPlayer(local, position);
+            else if (shallowBatDodgeMoveTicks++ < 26)
+                local.velocity.Y = -4f;
             if (!shallowContactArmed)
             {
                 local.immune = false;
@@ -103,7 +110,12 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
         }
         if (shallowBatShot && (!shallowBatWall || CheckShallowBatWall((TalismanBat)enemy.ModNPC, owner, server, floor)))
-            CheckShallowBatShot((TalismanBat)enemy.ModNPC, server, shared);
+            CheckShallowBatShot((TalismanBat)enemy.ModNPC, owner, server, shared);
+        if (shallowBatDodge)
+        {
+            CheckShallowBatDodge(owner, peer);
+            return;
+        }
         if (shallowBatImpact)
         {
             CheckShallowBatImpact(owner, peer, server, floor);

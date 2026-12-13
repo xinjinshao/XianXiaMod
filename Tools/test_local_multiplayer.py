@@ -1503,7 +1503,7 @@ def run(engine, dotnet, package, readers, world):
                 target = os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT_TARGET", "slime")
                 contact_types = {"slime": "WanderingSpiritSlime", "worm": "ShatteredJadeWorm",
                                  "bat": "TalismanBat", "bat-shot": "TalismanBatBolt", "bat-wall": "TalismanBatBolt",
-                                 "bat-impact": "TalismanBatBolt"}
+                                 "bat-impact": "TalismanBatBolt", "bat-dodge": "TalismanBatBolt"}
                 enemy_name = contact_types.get(target)
                 if enemy_name is None:
                     raise ValueError(f"Unknown shallow contact target: {target!r}")
@@ -1519,7 +1519,7 @@ def run(engine, dotnet, package, readers, world):
                     wait_for("server", "Loopback shallow bat wall removed server ticks=")
                     for role in roles:
                         wait_for(role, f"Loopback shallow bat wall opened {role}")
-                if target in ("bat-shot", "bat-wall", "bat-impact"):
+                if target in ("bat-shot", "bat-wall", "bat-impact", "bat-dodge"):
                     for role in roles:
                         wait_for(role, f"Loopback shallow bat warning {role} remaining=", timeout=180)
                         wait_for(role, f"Loopback shallow bat bolt {role} id=")
@@ -1535,6 +1535,12 @@ def run(engine, dotnet, package, readers, world):
                     for role in roles:
                         wait_for(role, f"Loopback shallow bat impact settled {role} id={bolt_id} life=100 observer=100")
                     print("Verified native Talisman Bat bolt tile collision without player damage", flush=True)
+                elif target == "bat-dodge":
+                    bolt_id = next(iter(ids))
+                    for role in roles:
+                        wait_for(role, f"Loopback shallow bat dodge passed {role} id={bolt_id} rise=")
+                        wait_for(role, f"Loopback shallow bat dodge settled {role} id={bolt_id} life=100 observer=100")
+                    print("Verified engine-resolved movement dodges the locked Talisman Bat bolt", flush=True)
                 else:
                     wait_for("Reader0", "Loopback shallow contact native hit Reader0 damage=")
                     hit_log = (root / "Reader0.log").read_text(encoding="utf8", errors="replace")
