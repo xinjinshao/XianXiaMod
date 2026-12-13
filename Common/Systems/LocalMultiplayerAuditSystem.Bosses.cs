@@ -531,8 +531,12 @@ public sealed partial class LocalMultiplayerAuditSystem
 
 public sealed class LoopbackBossContactPlayer : ModPlayer
 {
-    public override void OnHitByNPC(NPC npc, Player.HurtInfo hurtInfo) =>
-        ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordBossContact(Player, npc, hurtInfo);
+    public override void OnHitByNPC(NPC npc, Player.HurtInfo hurtInfo)
+    {
+        var audit = ModContent.GetInstance<LocalMultiplayerAuditSystem>();
+        audit.RecordBossContact(Player, npc, hurtInfo);
+        audit.RecordShallowContact(Player, npc, hurtInfo);
+    }
 
     public override void OnHitNPCWithItem(Item item, NPC target, NPC.HitInfo hit, int damageDone) =>
         ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordFurnaceSwing(Player, item, target, hit, damageDone);

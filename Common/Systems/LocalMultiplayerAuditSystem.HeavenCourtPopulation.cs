@@ -24,6 +24,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool courtHarvestEnabled, courtHarvestSampling;
     private bool courtRecoveryEnabled, courtRecoverySampling;
     private bool shallowPopulation;
+    private bool shallowContactMode;
     private bool courtPreviousHardmode, courtPreviousPlantera, courtPreviousGolem;
     private int courtPopulationTicks, courtCandidates, courtPeak, courtPopulationSum;
     private int courtHarvestInitial, courtDecrees, courtJade, courtFragments;
@@ -39,6 +40,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (courtPopulationFloor == null)
         {
             shallowPopulation = File.Exists(Path.Combine(Main.SavePath, "shallow-population.enabled"));
+            shallowContactMode = shallowPopulation && File.Exists(Path.Combine(Main.SavePath, "shallow-contact.enabled"));
             if (server)
             {
                 IEnumerable<Rectangle> sites = shallowPopulation
@@ -107,10 +109,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             companionReturnPosition ??= local.Center;
             int column = floor.X + (local == owner ? -2 : 2);
             PinCompanionPlayer(local, new Vector2(column * 16 + 8, floor.Y * 16 - local.height / 2f));
-            local.immune = true;
-            local.immuneTime = Math.Max(2, local.immuneTime);
-            if (++companionPositionFrames % 5 == 0)
-                NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+            if (!shallowContactArmed || shallowContactDone)
+            {
+                local.immune = true;
+                local.immuneTime = Math.Max(2, local.immuneTime);
+            }
             if (!courtPopulationReady && Main.sectionManager.TileLoaded(column, floor.Y)
                 && Main.tile[column, floor.Y].HasTile
                 && IsPopulationFloor(Main.tile[column, floor.Y].TileType) && InPopulationBiome(local))
@@ -119,6 +122,10 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Report($"Loopback heaven population ready {role}");
             }
         }
+        if (shallowContactMode && File.Exists(Path.Combine(shared, "shallow-contact-start.enabled")))
+            CheckShallowContact(server, owner, peer, local, shared, floor);
+        if (local != null && ++companionPositionFrames % 5 == 0)
+            NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
 
         if (server && !courtPopulationDone
             && File.Exists(Path.Combine(Main.SavePath, "heaven-population-start.enabled"))
@@ -136,6 +143,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         else
         {
+            if (shallowPreviousLife is int originalLife)
+            {
+                local.statLife = originalLife;
+                NetMessage.SendData(MessageID.PlayerLifeMana, number: local.whoAmI);
+            }
             PinCompanionPlayer(local, companionReturnPosition.Value);
             NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
         }
