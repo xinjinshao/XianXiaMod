@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -260,6 +261,7 @@ public partial class SummonAuditSystem
                         if (blocked)
                             for (int row = y; row < y + 4; row++) Main.tile[addedWall, row].ClearTile();
                     }
+                    AuditStarCultivatorWarningTransport(check, npc, left);
                     npc.active = false;
                     Main.npc[npcSlot] = previousNpc;
                     npc.velocity = previousVelocity;
@@ -407,6 +409,100 @@ public partial class SummonAuditSystem
             }
         }
     }
+    private static void AuditStarCultivatorWarningTransport(Action<bool, string> check, NPC authority, Player target)
+    {
+        int slot = authority.whoAmI;
+        var context = (Main.myPlayer, Main.netMode, Main.projectile, Netplay.Connection);
+        var clients = (RemoteClient[])Netplay.Clients.Clone();
+        var broadcasts = NetMessage.buffer.Take(2).Select(buffer => buffer.broadcast).ToArray();
+        long previousIdentity = NpcEncounterIdentitySystem.ClientLastSeen[slot];
+        var outputs = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
+        try
+        {
+            for (int peer = 0; peer < 2; peer++)
+            {
+                Netplay.Clients[peer] = new RemoteClient { Id = peer, Socket = outputs[peer], State = 10, IsActive = true };
+                NetMessage.buffer[peer].broadcast = true;
+            }
+            Main.projectile = context.projectile.Select(_ => new Projectile()).ToArray();
+            target.Center = authority.Center - new Vector2(112f, 0f);
+            for (int frame = 0; frame < 105; frame++) authority.ModNPC.PostAI();
+            byte[][] warning = Capture(MessageID.SyncNPC, slot);
+
+            target.Center = authority.Center - new Vector2(0f, 112f);
+            for (int frame = 0; frame < 30; frame++) authority.ModNPC.PostAI();
+            Projectile bolt = Main.projectile.Single(shot => shot.active);
+            byte[][] shotPackets = Capture(MessageID.SyncProjectile, bolt.whoAmI);
+            byte[][] clearedWarning = Capture(MessageID.SyncNPC, slot);
+            check(warning[0].SequenceEqual(warning[1]) && shotPackets[0].SequenceEqual(shotPackets[1]),
+                "native Star Eclipsed Cultivator sends the same authoritative aim and bolt to both peers");
+
+            for (int peer = 0; peer < 2; peer++)
+            {
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = peer;
+                Netplay.Connection = new RemoteServer { Socket = new AuditOutputSocket(true) };
+                Main.npc[slot] = new NPC { whoAmI = slot };
+                NpcEncounterIdentitySystem.ClientLastSeen[slot] = 0;
+                Main.projectile = context.projectile.Select(_ => new Projectile()).ToArray();
+
+                Decode(warning[peer], MessageID.SyncNPC);
+                NPC replica = Main.npc[slot];
+                using (var state = ReadWarning(replica))
+                    check(replica.active && replica.ModNPC is StarEclipsedCultivator && state.ReadByte() == 30
+                        && new Vector2(state.ReadSingle(), state.ReadSingle()) == -Vector2.UnitX,
+                        $"official NPC synchronization carries the locked warning direction for peer {peer}");
+
+                Decode(shotPackets[peer], MessageID.SyncProjectile);
+                Projectile received = Main.projectile.Single(shot => shot.active);
+                check(received.type == bolt.type && received.velocity == new Vector2(-7.5f, 0f)
+                    && received.ModProjectile.CanDamage() == true,
+                    $"official projectile synchronization carries a live bolt on the warned trajectory for peer {peer}");
+
+                Decode(clearedWarning[peer], MessageID.SyncNPC);
+                using var cleared = ReadWarning(Main.npc[slot]);
+                check(cleared.ReadByte() == 0 && cleared.BaseStream.Position == cleared.BaseStream.Length,
+                    $"official NPC synchronization clears the released warning for peer {peer}");
+            }
+        }
+        finally
+        {
+            Main.npc[slot] = authority;
+            (Main.myPlayer, Main.netMode, Main.projectile, Netplay.Connection) = context;
+            clients.CopyTo(Netplay.Clients, 0);
+            for (int peer = 0; peer < 2; peer++) NetMessage.buffer[peer].broadcast = broadcasts[peer];
+            NpcEncounterIdentitySystem.ClientLastSeen[slot] = previousIdentity;
+        }
+
+        byte[][] Capture(int kind, int index)
+        {
+            for (int peer = 0; peer < 2; peer++)
+            {
+                outputs[peer].Sent.Clear();
+                NetMessage.SendData(kind, peer, number: index);
+            }
+            return outputs.Select(output => output.Sent.Single(packet => packet[2] == kind)).ToArray();
+        }
+
+        static BinaryReader ReadWarning(NPC npc)
+        {
+            var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
+                npc.ModNPC.SendExtraAI(writer);
+            stream.Position = 0;
+            return new BinaryReader(stream);
+        }
+
+        void Decode(byte[] packet, int expectedKind)
+        {
+            byte[] payload = packet[2..];
+            using var reader = new BinaryReader(new MemoryStream(payload));
+            var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
+            buffer.GetData(0, payload.Length, out int kind);
+            check(kind == expectedKind, "official Star Eclipsed Cultivator receiver decodes the native synchronization packet");
+        }
+    }
+
     private static void AdvanceGroundEnemy(NPC npc, int frames)
     {
         for (int frame = 0; frame < frames; frame++)
