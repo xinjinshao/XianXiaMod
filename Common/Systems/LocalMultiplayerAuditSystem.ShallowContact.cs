@@ -23,13 +23,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (shallowContactType == 0)
         {
             string target = File.ReadAllText(Path.Combine(Main.SavePath, "shallow-contact.enabled")).Trim();
-            shallowBatShot = target is "bat-shot" or "bat-wall";
+            shallowBatShot = target is "bat-shot" or "bat-wall" or "bat-impact";
             shallowBatWall = target == "bat-wall";
+            shallowBatImpact = target == "bat-impact";
             shallowContactType = target switch
             {
                 "" or "slime" => ModContent.NPCType<WanderingSpiritSlime>(),
                 "worm" => ModContent.NPCType<ShatteredJadeWorm>(),
-                "bat" or "bat-shot" or "bat-wall" => ModContent.NPCType<TalismanBat>(),
+                "bat" or "bat-shot" or "bat-wall" or "bat-impact" => ModContent.NPCType<TalismanBat>(),
                 _ => 0,
             };
             if (shallowContactType == 0)
@@ -103,6 +104,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (shallowBatShot && (!shallowBatWall || CheckShallowBatWall((TalismanBat)enemy.ModNPC, owner, server, floor)))
             CheckShallowBatShot((TalismanBat)enemy.ModNPC, server, shared);
+        if (shallowBatImpact)
+        {
+            CheckShallowBatImpact(owner, peer, server, floor);
+            return;
+        }
         if (peer.statLife != ShallowContactLife)
         {
             FailWipe("Unexpected damage to the shallow contact observer");

@@ -135,6 +135,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, "heaven-population-finish.enabled"))) return;
         if (server)
         {
+            if (shallowBatImpact && shallowBatWallPlaced)
+                RemoveShallowBatWall(floor);
             SpiritTideEnemies.InspectSpawnCandidate = null;
             Main.hardMode = courtPreviousHardmode;
             NPC.downedPlantBoss = courtPreviousPlantera;

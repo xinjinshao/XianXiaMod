@@ -19,6 +19,13 @@ public sealed class ShallowBatShotAudit : GlobalProjectile
         if (source is EntitySource_Parent { Entity: NPC parent } && projectile.ModProjectile is EnemySpiritBoltProjectile)
             ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordShallowBatShot(parent, projectile);
     }
+
+    public override bool OnTileCollide(Projectile projectile, Vector2 oldVelocity)
+    {
+        if (projectile.ModProjectile is EnemySpiritBoltProjectile)
+            ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordShallowBatImpact(projectile);
+        return true;
+    }
 }
 
 public sealed partial class LocalMultiplayerAuditSystem
@@ -28,27 +35,56 @@ public sealed partial class LocalMultiplayerAuditSystem
     private string shallowBatBoltFile;
     private bool shallowBatWall, shallowBatWallPlaced, shallowBatWallCancelled, shallowBatWallOpened;
     private int shallowBatWallFrames;
+    private bool shallowBatImpact, shallowBatImpactSeen;
+    private int shallowBatImpactStable;
+
+    private const int ShallowBatWallHeight = 5;
+    private static int ShallowBatWallX(Point floor) => floor.X + 2;
+    private static int ShallowBatWallTop(Point floor) => floor.Y - 6;
+
+    private bool PlaceShallowBatWall(Point floor)
+    {
+        int x = ShallowBatWallX(floor), top = ShallowBatWallTop(floor);
+        for (int y = top; y < top + ShallowBatWallHeight; y++)
+            if (Main.tile[x, y].HasTile || Main.tile[x, y].LiquidAmount != 0)
+            {
+                FailWipe("The shallow bat wall path requires a dry empty column");
+                return false;
+            }
+        for (int y = top; y < top + ShallowBatWallHeight; y++)
+            WorldGen.PlaceTile(x, y, TileID.Stone, mute: true, forced: true);
+        NetMessage.SendTileSquare(-1, x, top, 1, ShallowBatWallHeight);
+        return true;
+    }
+
+    private static void RemoveShallowBatWall(Point floor)
+    {
+        int x = ShallowBatWallX(floor), top = ShallowBatWallTop(floor);
+        for (int y = top; y < top + ShallowBatWallHeight; y++)
+            WorldGen.KillTile(x, y, noItem: true);
+        NetMessage.SendTileSquare(-1, x, top, 1, ShallowBatWallHeight);
+    }
+
+    private static bool HasShallowBatWall(Point floor)
+    {
+        int x = ShallowBatWallX(floor), top = ShallowBatWallTop(floor);
+        for (int y = top; y < top + ShallowBatWallHeight; y++)
+            if (!Main.tile[x, y].HasTile || Main.tile[x, y].TileType != TileID.Stone)
+                return false;
+        return true;
+    }
 
     private bool CheckShallowBatWall(TalismanBat bat, Player owner, bool server, Point floor)
     {
         if (shallowBatWallOpened) return true;
-        const int height = 5;
-        int x = floor.X + 2, top = floor.Y - 6;
+        int x = ShallowBatWallX(floor), top = ShallowBatWallTop(floor);
         if (server && !shallowBatWallPlaced && bat.ShotWarningTicks is > 0 and <= 15)
         {
-            for (int y = top; y < top + height; y++)
-                if (Main.tile[x, y].HasTile || Main.tile[x, y].LiquidAmount != 0)
-                {
-                    FailWipe("The shallow bat wall path requires a dry empty column");
-                    return false;
-                }
-            for (int y = top; y < top + height; y++)
-                WorldGen.PlaceTile(x, y, TileID.Stone, mute: true, forced: true);
-            NetMessage.SendTileSquare(-1, x, top, 1, height);
+            if (!PlaceShallowBatWall(floor)) return false;
             Report($"Loopback shallow bat wall built server remaining={bat.ShotWarningTicks}");
         }
         bool solid = true, empty = true;
-        for (int y = top; y < top + height; y++)
+        for (int y = top; y < top + ShallowBatWallHeight; y++)
         {
             Tile tile = Main.tile[x, y];
             solid &= tile.HasTile && tile.TileType == TileID.Stone;
@@ -65,9 +101,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (server && ++shallowBatWallFrames >= 35 && shallowBatWallCancelled)
             {
-                for (int y = top; y < top + height; y++)
-                    WorldGen.KillTile(x, y, noItem: true);
-                NetMessage.SendTileSquare(-1, x, top, 1, height);
+                RemoveShallowBatWall(floor);
                 Report($"Loopback shallow bat wall removed server ticks={shallowBatWallFrames}");
             }
         }
@@ -77,6 +111,57 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report($"Loopback shallow bat wall opened {role}");
         }
         return shallowBatWallOpened;
+    }
+
+    private void CheckShallowBatImpact(Player owner, Player peer, bool server, Point floor)
+    {
+        if (owner.statLife != ShallowContactLife || peer.statLife != ShallowContactLife)
+        {
+            FailWipe("The obstructed shallow bolt changed player life");
+            return;
+        }
+        if (!shallowBatBoltSeen) return;
+        bool active = false;
+        foreach (Projectile bolt in Main.ActiveProjectiles)
+        {
+            if (bolt.identity != shallowBatBolt || bolt.owner != Main.maxPlayers
+                || bolt.ModProjectile is not EnemySpiritBoltProjectile) continue;
+            active = true;
+            if (server && !shallowBatWallPlaced)
+            {
+                if (bolt.position.X <= (ShallowBatWallX(floor) + 1) * 16)
+                {
+                    FailWipe("The shallow bolt passed the planned wall before placement");
+                    return;
+                }
+                if (!PlaceShallowBatWall(floor)) return;
+                shallowBatWallPlaced = true;
+                Report($"Loopback shallow bat impact wall server id={bolt.identity} lifetime={bolt.timeLeft}");
+            }
+            break;
+        }
+        bool stopped = !active && HasShallowBatWall(floor) && (!server || shallowBatImpactSeen);
+        shallowBatImpactStable = stopped ? shallowBatImpactStable + 1 : 0;
+        if (shallowBatImpactStable < 30) return;
+        shallowContactDone = true;
+        Report($"Loopback shallow bat impact settled {role} id={shallowBatBolt} life={owner.statLife} observer={peer.statLife}");
+    }
+
+    internal void RecordShallowBatImpact(Projectile bolt)
+    {
+        if (role != "server" || !shallowBatImpact || !shallowBatWallPlaced || !courtPopulationFloor.HasValue
+            || bolt.identity != shallowBatBolt || bolt.owner != Main.maxPlayers) return;
+        Point floor = courtPopulationFloor.Value;
+        int edge = (ShallowBatWallX(floor) + 1) * 16;
+        if (!HasShallowBatWall(floor) || System.Math.Abs(bolt.position.X - edge) > 6
+            || bolt.Center.Y < ShallowBatWallTop(floor) * 16
+            || bolt.Center.Y >= (ShallowBatWallTop(floor) + ShallowBatWallHeight) * 16)
+        {
+            FailWipe("Shallow bat bolt collided outside the audit wall");
+            return;
+        }
+        shallowBatImpactSeen = true;
+        Report($"Loopback shallow bat impact collision server id={bolt.identity} lifetime={bolt.timeLeft}");
     }
 
     private void CheckShallowBatShot(TalismanBat bat, bool server, string shared)

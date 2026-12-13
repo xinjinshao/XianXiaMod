@@ -1502,7 +1502,8 @@ def run(engine, dotnet, package, readers, world):
             if os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT") == "1":
                 target = os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT_TARGET", "slime")
                 contact_types = {"slime": "WanderingSpiritSlime", "worm": "ShatteredJadeWorm",
-                                 "bat": "TalismanBat", "bat-shot": "TalismanBatBolt", "bat-wall": "TalismanBatBolt"}
+                                 "bat": "TalismanBat", "bat-shot": "TalismanBatBolt", "bat-wall": "TalismanBatBolt",
+                                 "bat-impact": "TalismanBatBolt"}
                 enemy_name = contact_types.get(target)
                 if enemy_name is None:
                     raise ValueError(f"Unknown shallow contact target: {target!r}")
@@ -1518,7 +1519,7 @@ def run(engine, dotnet, package, readers, world):
                     wait_for("server", "Loopback shallow bat wall removed server ticks=")
                     for role in roles:
                         wait_for(role, f"Loopback shallow bat wall opened {role}")
-                if target in ("bat-shot", "bat-wall"):
+                if target in ("bat-shot", "bat-wall", "bat-impact"):
                     for role in roles:
                         wait_for(role, f"Loopback shallow bat warning {role} remaining=", timeout=180)
                         wait_for(role, f"Loopback shallow bat bolt {role} id=")
@@ -1527,20 +1528,28 @@ def run(engine, dotnet, package, readers, world):
                            for role in roles}
                     if len(ids) != 1:
                         raise RuntimeError(f"Clients observed different shallow bat bolt ids: {ids}")
-                wait_for("Reader0", "Loopback shallow contact native hit Reader0 damage=")
-                hit_log = (root / "Reader0.log").read_text(encoding="utf8", errors="replace")
-                hit = re.search(rf"Loopback shallow contact native hit Reader0 damage=(\d+) defense=(\d+) type={enemy_name}\b", hit_log)
-                if not hit:
-                    raise RuntimeError(f"Shallow contact hit did not come from {enemy_name}")
-                damage, defense = map(int, hit.groups())
-                if not 0 < damage < 100 or defense != 0:
-                    raise RuntimeError(f"Unexpected shallow contact sample: damage={damage}, defense={defense}")
-                for role in roles:
-                    wait_for(role, f"Loopback shallow contact settled {role} loss={damage} life={100 - damage} observer=100")
+                if target == "bat-impact":
+                    bolt_id = next(iter(ids))
+                    wait_for("server", f"Loopback shallow bat impact wall server id={bolt_id} ")
+                    wait_for("server", f"Loopback shallow bat impact collision server id={bolt_id} ")
+                    for role in roles:
+                        wait_for(role, f"Loopback shallow bat impact settled {role} id={bolt_id} life=100 observer=100")
+                    print("Verified native Talisman Bat bolt tile collision without player damage", flush=True)
+                else:
+                    wait_for("Reader0", "Loopback shallow contact native hit Reader0 damage=")
+                    hit_log = (root / "Reader0.log").read_text(encoding="utf8", errors="replace")
+                    hit = re.search(rf"Loopback shallow contact native hit Reader0 damage=(\d+) defense=(\d+) type={enemy_name}\b", hit_log)
+                    if not hit:
+                        raise RuntimeError(f"Shallow contact hit did not come from {enemy_name}")
+                    damage, defense = map(int, hit.groups())
+                    if not 0 < damage < 100 or defense != 0:
+                        raise RuntimeError(f"Unexpected shallow contact sample: damage={damage}, defense={defense}")
+                    for role in roles:
+                        wait_for(role, f"Loopback shallow contact settled {role} loss={damage} life={100 - damage} observer=100")
+                    print(f"Verified native {enemy_name} contact and life synchronization: damage={damage}", flush=True)
                 for role in roles:
                     (root / role / "heaven-population-finish.enabled").touch()
                     wait_for(role, f"Loopback heaven population finished {role}")
-                print(f"Verified native {enemy_name} contact and life synchronization: damage={damage}", flush=True)
                 return
             (root / "server" / "heaven-population-start.enabled").touch()
             shallow = os.environ.get("XIANXIA_TEST_SHALLOW_POPULATION") == "1"
