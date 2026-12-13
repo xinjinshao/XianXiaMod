@@ -63,6 +63,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int SummonedSoulMarker = 6211;
     internal const int SummonedSoulParentMarker = 6212;
     internal const int SummonedPuppetParentMarker = 6213;
+    internal const int SummonedShardParentMarker = 6214;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -81,7 +82,10 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal static bool IsCelestialPuppet(NPC npc) => npc.ModNPC is CelestialPuppet
         && npc.ai[3] is CelestialPuppetMarker or CelestialPuppetContactMarker;
     internal static bool IsIronShard(NPC npc) => npc.ModNPC is IronShardSpirit
-        && npc.ai[3] is IronShardMarker or IronShardNeighborMarker or IronShardContactMarker;
+        && (npc.ai[3] is IronShardMarker or IronShardNeighborMarker or IronShardContactMarker
+            || npc.ai[2] is IronShardMarker or IronShardContactMarker);
+    internal static bool IsSummonedShardParent(NPC npc) =>
+        npc.ModNPC is BlackFurnaceIronGolem && npc.ai[3] == SummonedShardParentMarker;
     internal static bool IsJadeWorm(NPC npc) => npc.ModNPC is ShatteredJadeWorm
         && npc.ai[3] is JadeWormMarker or JadeWormContactMarker;
     internal static bool IsTalismanBat(NPC npc) => npc.ModNPC is TalismanBat && npc.ai[3] == TalismanBatMarker;
@@ -100,7 +104,8 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
 
     public override bool PreAI(NPC npc)
     {
-        if (IsGardenVineParent(npc) || IsCloudlingParent(npc) || IsSummonedSoulParent(npc) || IsSummonedPuppetParent(npc))
+        if (IsGardenVineParent(npc) || IsCloudlingParent(npc) || IsSummonedSoulParent(npc)
+            || IsSummonedPuppetParent(npc) || IsSummonedShardParent(npc))
         {
             npc.velocity = Vector2.Zero;
             npc.damage = 0;
@@ -141,9 +146,14 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
         }
         if (IsMoonbone(npc) || IsArchiveEcho(npc) || IsArchiveSoul(npc) || IsCelestialPuppet(npc) || IsIronShard(npc))
         {
+            if (IsIronShard(npc) && npc.ai[2] is IronShardMarker or IronShardContactMarker)
+            {
+                // Keep the summon lifecycle running when this fixture skips vanilla movement.
+                if (!npc.ModNPC.PreAI()) return false;
+            }
             npc.noGravity = true;
             bool contactTest = (IsCelestialPuppet(npc) && npc.ai[3] == CelestialPuppetContactMarker)
-                || (IsIronShard(npc) && npc.ai[3] == IronShardContactMarker);
+                || (IsIronShard(npc) && (npc.ai[3] == IronShardContactMarker || npc.ai[2] == IronShardContactMarker));
             npc.damage = contactTest ? npc.defDamage : 0;
             if (IsCelestialPuppet(npc) && npc.velocity.LengthSquared() < 90f
                 && (npc.Center.X <= Main.spawnTileX * 16 - 40f || npc.Center.Y <= (Main.spawnTileY - 70) * 16 - 40f))
@@ -235,6 +245,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionCelestialPuppetOpeningContactStep = 82;
     private const int CompanionCelestialPuppetShotHitStep = 84;
     private const int CompanionIronShardStep = 86;
+    private bool companionSummonedShard;
     private const int CompanionIronShardReducedStep = 88;
     private const int CompanionIronShardContactStep = 90;
     private const int CompanionIronShardWallStep = 92;
@@ -1528,6 +1539,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool jadeContact = companionStep == CompanionJadeWormContactStep;
         bool jadeWall = companionStep == CompanionJadeWormWallStep;
         bool ironShard = companionStep >= CompanionIronShardStep && !jadeWorm;
+        bool summonedShard = ironShard && companionSummonedShard;
         bool reducedIronSwarm = companionStep == CompanionIronShardReducedStep;
         bool ironContact = companionStep == CompanionIronShardContactStep;
         bool ironWall = companionStep == CompanionIronShardWallStep;
@@ -1569,7 +1581,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 foreach (NPC npc in Main.ActiveNPCs)
                 {
-                    if (!IsAuditNpc(npc) && !(summonedPuppet && LoopbackCompanionTarget.IsSummonedPuppetParent(npc))) continue;
+                    if (!IsAuditNpc(npc) && !(summonedPuppet && LoopbackCompanionTarget.IsSummonedPuppetParent(npc))
+                        && !(summonedShard && LoopbackCompanionTarget.IsSummonedShardParent(npc))) continue;
                     npc.active = false;
                     NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
                 }
@@ -1700,12 +1713,28 @@ public sealed partial class LocalMultiplayerAuditSystem
                     Main.npc[parent].netUpdate = true;
                     source = Main.npc[parent].GetSource_FromAI();
                 }
+                if (summonedShard)
+                {
+                    int parent = NPC.NewNPC(source, (int)origin.X + 192, (int)origin.Y - 224,
+                        ModContent.NPCType<BlackFurnaceIronGolem>(), ai3: LoopbackCompanionTarget.SummonedShardParentMarker,
+                        Target: owner.whoAmI);
+                    if (parent >= Main.maxNPCs)
+                    {
+                        FailWipe("Unable to spawn the iron shard's Furnace source");
+                        return;
+                    }
+                    Main.npc[parent].netUpdate = true;
+                    source = Main.npc[parent].GetSource_FromAI();
+                }
                 int slot = NPC.NewNPC(source, (int)origin.X, (int)origin.Y,
                     jadeWorm ? ModContent.NPCType<ShatteredJadeWorm>()
                         : ironShard ? ModContent.NPCType<IronShardSpirit>() : puppet ? ModContent.NPCType<CelestialPuppet>()
                         : archiveSoul ? ModContent.NPCType<ArchivedImmortalSoul>() : archiveEcho ? ModContent.NPCType<ScriptureArchiveEcho>()
                         : moonbone ? ModContent.NPCType<MoonboneCultivator>() : ModContent.NPCType<StarAbyssLarva>(),
-                    ai3: jadeContact ? LoopbackCompanionTarget.JadeWormContactMarker
+                    ai2: summonedShard ? (ironContact || ironWall ? LoopbackCompanionTarget.IronShardContactMarker
+                        : LoopbackCompanionTarget.IronShardMarker) : 0,
+                    ai3: summonedShard ? -IronShardSpirit.SummonWarningTicks
+                        : jadeContact ? LoopbackCompanionTarget.JadeWormContactMarker
                         : jadeWorm ? LoopbackCompanionTarget.JadeWormMarker
                         : ironContact || ironWall ? LoopbackCompanionTarget.IronShardContactMarker
                         : ironShard ? LoopbackCompanionTarget.IronShardMarker
@@ -1938,16 +1967,23 @@ public sealed partial class LocalMultiplayerAuditSystem
                 phase.Position = 0;
                 using var reader = new BinaryReader(phase);
                 if (archiveEcho || jadeWorm) reader.ReadByte(); // Skip the shield timer or dash event sequence.
-                if (summonedPuppet)
+                if (summonedPuppet || summonedShard)
                 {
                     bool bound = reader.ReadBoolean();
                     int parentSlot = reader.ReadInt16();
                     long session = reader.ReadInt64();
                     NPC parent = parentSlot >= 0 && parentSlot < Main.maxNPCs ? Main.npc[parentSlot] : null;
-                    if (!bound || parent?.active != true || !LoopbackCompanionTarget.IsSummonedPuppetParent(parent)
-                        || parent.ModNPC is not BrokenHeavenInspector inspector || session <= 0 || inspector.SummonSession != session)
+                    long parentSession = parent?.ModNPC switch
                     {
-                        FailWipe($"Invalid celestial puppet Inspector source on {role}");
+                        BrokenHeavenInspector inspector when summonedPuppet && LoopbackCompanionTarget.IsSummonedPuppetParent(parent)
+                            => inspector.SummonSession,
+                        BlackFurnaceIronGolem furnace when summonedShard && LoopbackCompanionTarget.IsSummonedShardParent(parent)
+                            => furnace.SummonSession,
+                        _ => 0
+                    };
+                    if (!bound || parent?.active != true || session <= 0 || parentSession != session)
+                    {
+                        FailWipe($"Invalid {enemy} summon source on {role}");
                         return;
                     }
                 }

@@ -969,8 +969,11 @@ def run(engine, dotnet, package, readers, world):
                 (save / "celestial-puppet-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_SUMMONED_PUPPET_ONLY") == "1":
                 (save / "summoned-puppet.enabled").touch()
-            if os.environ.get("XIANXIA_TEST_IRON_SHARD_ONLY") == "1":
+            if (os.environ.get("XIANXIA_TEST_IRON_SHARD_ONLY") == "1"
+                    or os.environ.get("XIANXIA_TEST_SUMMONED_SHARD_ONLY") == "1"):
                 (save / "iron-shard-only.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_SUMMONED_SHARD_ONLY") == "1":
+                (save / "summoned-shard.enabled").touch()
             if os.environ.get("XIANXIA_TEST_JADE_WORM_ONLY") == "1":
                 (save / "jade-worm-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_TALISMAN_BAT_ONLY") == "1":
@@ -1514,7 +1517,8 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(role, f"Loopback jade worm cleanup {role} step=99")
             print("Verified live Shattered Jade Worm locked dash, contact, and fresh windup after wall removal", flush=True)
             return
-        if companions and os.environ.get("XIANXIA_TEST_IRON_SHARD_ONLY") == "1":
+        if companions and (os.environ.get("XIANXIA_TEST_IRON_SHARD_ONLY") == "1"
+                           or os.environ.get("XIANXIA_TEST_SUMMONED_SHARD_ONLY") == "1"):
             roles = ("server", "Reader0", "Reader1")
             for step, neighbors in ((86, 2), (88, 1)):
                 for role in roles[1:]:
