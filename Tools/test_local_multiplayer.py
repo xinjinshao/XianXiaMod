@@ -1426,12 +1426,12 @@ def run(engine, dotnet, package, readers, world):
 
         if companions and os.environ.get("XIANXIA_TEST_RARE_DECORATIONS_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
-            for step in range(160, 164):
+            for step in range(160, 167):
                 for role in roles:
                     (root / role / f"companion-{step}.enabled").touch()
                 for role in roles:
                     wait_for(role, f"Loopback rare decorations verified {role} step={step}")
-            print("Verified four rare decorations and lamp wire states on the live server and both clients", flush=True)
+            print("Verified live rare decorations, lamp wiring, and full/open inventory pickup", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_RARE_PETS_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")

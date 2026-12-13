@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -16,12 +17,24 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int DecorationLightsOff = 161;
     private const int DecorationLightsOn = 162;
     private const int DecorationBreakStep = 163;
+    private const int DecorationFullInventory = 164;
+    private const int DecorationPickup = 165;
+    private const int DecorationPickupCleanup = DecorationPickup + 1;
+    private const int DecorationPickupTicks = 30;
     private static readonly string[] DecorationNames =
         [nameof(SpiritVeinWyrmTrophy), nameof(AbyssalStarWombLamp), nameof(MedicineKingCauldronDecoration), nameof(SilentTabletDecoration)];
+    private int[] decorationPickupTypes;
+    private bool[] decorationFullContact;
+    private Item[] decorationOriginalInventory;
 
     private void CheckRareDecorations(bool server, Player owner, Player peer)
     {
         if (!owner.active || !peer.active) return;
+        if (companionStep >= DecorationFullInventory)
+        {
+            CheckRareDecorationPickup(server, owner, peer);
+            return;
+        }
         int top = Main.spawnTileY - 35;
         int start = Main.spawnTileX + 8;
         var lamp = ModContent.GetInstance<AbyssalStarWombLampTile>();
@@ -110,8 +123,80 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (++companionPositionFrames < 12 || !ready) return;
         Report($"Loopback rare decorations verified {role} step={companionStep}");
         companionPositionFrames = 0;
-        if (companionStep == DecorationBreakStep) role = null;
-        else companionStep++;
+        companionStep++;
+    }
+
+    private void CheckRareDecorationPickup(bool server, Player owner, Player peer)
+    {
+        decorationPickupTypes ??= DecorationNames.Select(name => Mod.Find<ModItem>(name).Type).ToArray();
+        bool full = companionStep == DecorationFullInventory;
+        bool collecting = !server && Main.LocalPlayer == owner;
+        if (companionStep == DecorationPickupCleanup)
+        {
+            if (collecting)
+            {
+                decorationOriginalInventory.CopyTo(owner.inventory, 0);
+                PinCompanionPlayer(owner, companionReturnPosition.Value);
+                NetMessage.SendData(MessageID.PlayerControls, number: owner.whoAmI);
+            }
+            Report($"Loopback rare decorations verified {role} step={companionStep}");
+            role = null;
+            return;
+        }
+        if (collecting && companionPositionFrames == 0)
+        {
+            if (full)
+            {
+                companionReturnPosition = owner.Center;
+                decorationOriginalInventory = owner.inventory.Take(50).ToArray();
+                decorationFullContact = new bool[decorationPickupTypes.Length];
+                for (int i = 0; i < decorationOriginalInventory.Length; i++)
+                    owner.inventory[i] = new Item(ItemID.DirtBlock, 9999);
+            }
+            else
+                for (int i = 0; i < decorationPickupTypes.Length; i++)
+                    owner.inventory[10 + i] = new Item();
+        }
+
+        int frame = companionPositionFrames++;
+        if (collecting)
+        {
+            int target = Math.Min(frame / DecorationPickupTicks, decorationPickupTypes.Length - 1);
+            foreach (Item drop in Main.ActiveItems)
+            {
+                if (drop.type != decorationPickupTypes[target]) continue;
+                if (full && owner.Hitbox.Intersects(drop.Hitbox) && drop.noGrabDelay == 0)
+                    decorationFullContact[target] = true;
+                PinCompanionPlayer(owner, drop.Center);
+                if (frame % 5 == 0) NetMessage.SendData(MessageID.PlayerControls, number: owner.whoAmI);
+                break;
+            }
+        }
+
+        bool ready = frame >= DecorationPickupTicks * decorationPickupTypes.Length;
+        if (full && collecting && ready && Array.Exists(decorationFullContact, contact => !contact))
+        {
+            FailWipe("The full-inventory player did not reach every available rare decoration");
+            return;
+        }
+        foreach (int type in decorationPickupTypes)
+        {
+            int world = 0;
+            foreach (Item drop in Main.ActiveItems)
+                if (drop.type == type) world += drop.stack;
+            int held = owner.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+            int spectator = peer.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+            if (world > 1 || held > 1 || spectator > 0 || full && (world != 1 || held != 0))
+            {
+                FailWipe($"Invalid rare decoration pickup on {role}: type={type}, world={world}, held={held}, peer={spectator}");
+                return;
+            }
+            ready &= world == (full ? 1 : 0) && held == (full ? 0 : 1);
+        }
+        if (!ready) return;
+        Report($"Loopback rare decorations verified {role} step={companionStep}");
+        companionPositionFrames = 0;
+        companionStep++;
     }
 
     private static bool CheckRareDecorationTexture(ModTile decoration, bool lamp)
