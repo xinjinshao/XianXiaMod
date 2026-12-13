@@ -43,6 +43,13 @@ public partial class SummonAuditSystem
         int[] reuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
         try
         {
+            // Earlier scripted drops may leave empty slots locked until the next engine tick.
+            for (int itemSlot = 0; itemSlot < Main.maxItems; itemSlot++)
+            {
+                if (items[itemSlot].active) continue;
+                Main.item[itemSlot] = new Item { whoAmI = itemSlot };
+                Main.timeItemSlotCannotBeReusedFor[itemSlot] = 0;
+            }
             Main.player[player.whoAmI] = player;
             check(state.TryInitializeNetwork(expected), "native earned Nascent Soul reconnect initializes authority");
             DownedBossSystem.DownedBosses.Remove(guardian);
@@ -132,6 +139,8 @@ public partial class SummonAuditSystem
         bool mouseLeft = Main.mouseLeft, release = Main.mouseLeftRelease;
         int collected = 0;
         int Count(int type) => player.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        int startingFragments = Count(fragment);
+        int defeated = 0;
         try
         {
             check(!DownedBossSystem.DownedBosses.Contains("heaven_tablet_guardian")
@@ -145,19 +154,27 @@ public partial class SummonAuditSystem
                 if (slot >= Main.maxNPCs) throw new InvalidOperationException("No slot available for the Fallen Heaven ingredient audit");
                 NPC enemy = Main.npc[slot];
                 player.ApplyDamageToNPC(enemy, enemy.life + 100, 0f, 1, false, DamageClass.Generic);
+                if (!enemy.active) defeated++;
                 Main.netMode = NetmodeID.SinglePlayer;
                 Main.myPlayer = player.whoAmI;
-                foreach (Item drop in Main.item.Where(item => item.active && item.type == fragment && !existing.Contains(item)))
+                for (int itemSlot = 0; itemSlot < Main.maxItems; itemSlot++)
                 {
-                    collected += drop.stack;
-                    check(player.GetItem(player.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
-                        "native inventory accepts a pre-boss Heaven Dao fragment drop");
+                    Item drop = Main.item[itemSlot];
+                    if (!drop.active || existing.Contains(drop)) continue;
+                    if (drop.type == fragment)
+                    {
+                        collected += drop.stack;
+                        check(player.GetItem(player.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                            "native inventory accepts a pre-boss Heaven Dao fragment drop");
+                    }
                     drop.TurnToAir();
+                    Main.timeItemSlotCannotBeReusedFor[itemSlot] = 0;
                 }
                 Main.netMode = mode;
                 Main.myPlayer = local;
             }
-            check(collected >= 4 && Count(fragment) == collected, "native pre-boss Fallen Heaven enemies supply the rubbing ingredients");
+            check(collected >= 4 && Count(fragment) == startingFragments + collected,
+                $"native pre-boss Fallen Heaven enemies supply the rubbing ingredients (defeated={defeated}, collected={collected}, starting={startingFragments}, inventory={Count(fragment)})");
 
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = player.whoAmI;
@@ -165,7 +182,7 @@ public partial class SummonAuditSystem
             int budget = AuditSupplyMissingSpiritStones(check, player, GuardianAuditStoneCost);
             player.adjTile[TileID.WorkBenches] = true;
             CraftProgressionAuditItem(check, player, rubbing);
-            check(Count(fragment) == collected - 4 && Count(stone) == budget - 3 && Count(rubbing) == 1,
+            check(Count(fragment) == startingFragments + collected - 4 && Count(stone) == budget - 3 && Count(rubbing) == 1,
                 "native rubbing crafting spends four pre-boss fragments and three stones");
             player.adjTile[TileID.DemonAltar] = true;
             int summonSlot = CraftProgressionAuditItem(check, player, summon);
