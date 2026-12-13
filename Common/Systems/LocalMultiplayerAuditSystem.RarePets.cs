@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -23,6 +24,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private Item rarePetOriginalItem;
     private Item rarePetItem;
     private int rarePetFrames;
+    private bool rarePetReconnectComplete;
 
     internal void SetRarePetInput(Player player)
     {
@@ -36,12 +38,18 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckRarePets(Player owner, Player peer, Player local)
     {
+        if (!rarePetReconnectComplete && companionStep >= RarePetDismiss
+            && File.Exists(Path.Combine(Main.SavePath, "rare-pet-reconnect.enabled")))
+        {
+            CheckRarePetReconnect(owner, peer);
+            return;
+        }
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
         if (companionStep % 2 != 0)
         {
             companionPositionFrames = 0;
             rarePetFrames = 0;
-            Report($"Loopback rare pets ready {role} step={companionStep}");
+            Report($"Loopback rare pets ready {role} step={companionStep}{RarePetPassSuffix}");
             if (companionStep > RarePetDismiss)
             {
                 if (local == owner)
@@ -109,6 +117,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         int expected = companionStep is RarePetSummon or RarePetRepeat ? golem
             : companionStep == RarePetSwitch ? tablet : 0;
         Projectile found = null;
+        bool switchingOnRemote = companionStep == RarePetSwitch && local != owner;
+        bool previousPetVisible = false;
         foreach (Projectile pet in Main.ActiveProjectiles)
         {
             if (pet.type != golem && pet.type != tablet) continue;
@@ -119,6 +129,16 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             if (pet.hide && usingPet) continue;
+            if (switchingOnRemote && pet.type == golem)
+            {
+                if (previousPetVisible)
+                {
+                    FailWipe($"Duplicate golems during the rare pet switch on {role}");
+                    return;
+                }
+                previousPetVisible = true;
+                continue;
+            }
             if (found != null)
             {
                 FailWipe($"Duplicate visible rare pets on {role} at step {companionStep}");
@@ -147,7 +167,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             rarePetFrames |= 1 << found.frame;
         }
-        if (frame < 40 || (found?.type ?? 0) != expected
+        if (frame < 40 || previousPetVisible || (found?.type ?? 0) != expected
             || local != null && usingPet && rarePetFrames != (1 << OwnerBoundVanityPet.AnimationFrames) - 1) return;
         if (local == owner && rarePetItem != null
             && (owner.HasBuff(rarePetItem.buffType) != usingPet || rarePetItem.stack != 1))
@@ -155,7 +175,32 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"Incorrect pet buff or item stack after step {companionStep}");
             return;
         }
-        Report($"Loopback rare pets verified {role} step={companionStep}");
+        Report($"Loopback rare pets verified {role} step={companionStep}{RarePetPassSuffix}");
         companionStep++;
+    }
+
+    private string RarePetPassSuffix => rarePetReconnectComplete ? " after reconnect" : "";
+
+    private void CheckRarePetReconnect(Player owner, Player peer)
+    {
+        bool vacant = companionStep == RarePetDismiss;
+        if (!peer.active || owner.active == vacant || !vacant && owner.name != "Reader0") return;
+
+        foreach (Projectile pet in Main.ActiveProjectiles)
+            if (pet.ModProjectile is OwnerBoundVanityPet)
+            {
+                companionPositionFrames = 0;
+                return;
+            }
+
+        if (++companionPositionFrames < 60) return;
+        companionPositionFrames = 0;
+        Report($"Loopback rare pet reconnect {role} vacant={vacant} slot={owner.whoAmI}");
+        if (vacant) companionStep++;
+        else
+        {
+            rarePetReconnectComplete = true;
+            companionStep = CompanionRarePetStep;
+        }
     }
 }

@@ -158,6 +158,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             companionSummonedPuppet = File.Exists(Path.Combine(root, "summoned-puppet.enabled"));
             companionSummonedShard = File.Exists(Path.Combine(root, "summoned-shard.enabled"));
             companionStep = File.Exists(Path.Combine(root, "rare-decorations-only.enabled")) ? CompanionDecorationStep
+                : File.Exists(Path.Combine(root, "rare-pet-returning.enabled")) ? RarePetDismiss + 1
                 : File.Exists(Path.Combine(root, "rare-pets-only.enabled")) ? CompanionRarePetStep
                 : File.Exists(Path.Combine(root, "rare-vanity-only.enabled")) ? CompanionRareVanityStep
                 : File.Exists(Path.Combine(root, "rare-wings-only.enabled")) ? CompanionJiaoWingStep

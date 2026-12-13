@@ -1435,12 +1435,49 @@ def run(engine, dotnet, package, readers, world):
             return
         if companions and os.environ.get("XIANXIA_TEST_RARE_PETS_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
-            for step in range(150, 160):
+            log_names = dict(zip(roles, roles))
+
+            def pet_steps(stop, suffix=""):
+                for step in range(150, stop):
+                    for role in roles:
+                        (root / role / f"companion-{step}.enabled").touch()
+                    marker = "ready" if step % 2 else "verified"
+                    for role in roles:
+                        wait_for(log_names[role], f"Loopback rare pets {marker} {role} step={step}{suffix}")
+
+            if os.environ.get("XIANXIA_TEST_RARE_PET_RECONNECT") == "1":
+                pet_steps(158)
                 for role in roles:
-                    (root / role / f"companion-{step}.enabled").touch()
-                marker = "ready" if step % 2 else "verified"
+                    (root / role / "rare-pet-reconnect.enabled").touch()
+                    for step in range(150, 158):
+                        (root / role / f"companion-{step}.enabled").unlink()
+                departing = clients.pop("Reader0")
+                departing.kill()
+                departing.wait(timeout=10)
+                departing.stdin.close()
+                processes.remove(departing)
+                for role in ("server", "Reader1"):
+                    (root / role / "companion-158.enabled").touch()
+                    wait_for(role, f"Loopback rare pet reconnect {role} vacant=True slot=0")
+
+                save = root / "Reader0"
+                (save / "rare-pet-returning.enabled").touch()
+                for suffix in (".plr", ".tplr"):
+                    shutil.copy2(readers / ("Reader0" + suffix), save / "Players")
+                log_names["Reader0"] = "Reader0-pet-return"
+                launch("Reader0", ["-join", "127.0.0.1", "-player", save / "Players" / "Reader0.plr"],
+                       log_names["Reader0"])
+                wait_for(log_names["Reader0"], "Entering world with player: Reader0, IsCloud=False")
                 for role in roles:
-                    wait_for(role, f"Loopback rare pets {marker} {role} step={step}")
+                    (root / role / "companion-159.enabled").touch()
+                for role in roles:
+                    wait_for(log_names[role], f"Loopback rare pet reconnect {role} vacant=False slot=0")
+                    (root / role / "companion-158.enabled").unlink(missing_ok=True)
+                    (root / role / "companion-159.enabled").unlink()
+                pet_steps(160, " after reconnect")
+                print("Verified rare pet cleanup and resummon after the owner disconnected and rejoined", flush=True)
+                return
+            pet_steps(160)
             print("Verified live rare pet summon, reuse, replacement and dismissal", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_RARE_VANITY_ONLY") == "1":
