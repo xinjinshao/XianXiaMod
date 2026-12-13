@@ -53,10 +53,8 @@ public class FormlessSwordSoulCostume : ModItem
 
     public override void Load()
     {
-        bodySlot = EquipLoader.AddEquipTexture(Mod,
-            $"Terraria/Images/Armor/Armor_{ArmorIDs.Body.ReaperRobe}", EquipType.Body, this);
-        robeSlot = EquipLoader.AddEquipTexture(Mod,
-            $"Terraria/Images/Armor_Legs_{ArmorIDs.Legs.ReaperRobe}", EquipType.Legs, this);
+        bodySlot = EquipLoader.AddEquipTexture(Mod, Texture + "_Body", EquipType.Body, this);
+        robeSlot = EquipLoader.AddEquipTexture(Mod, Texture + "_Legs", EquipType.Legs, this);
     }
 
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 1;

@@ -112,9 +112,44 @@ public sealed partial class LocalMultiplayerAuditSystem
                 FailWipe($"The equipped mask did not load its complete custom frame sheet on {role}: {mask}");
                 return;
             }
+            var robeTexture = ModContent.GetInstance<FormlessSwordSoulCostume>().Texture;
+            Main.instance.LoadArmorBody(appearance.body);
+            Main.instance.LoadArmorLegs(appearance.legs);
+            if (!CheckRobeBodySheet(TextureAssets.ArmorBodyComposite[appearance.body].Value, robeTexture + "_Body")
+                || !CheckVanityFrameSheet(TextureAssets.ArmorLeg[appearance.legs].Value, robeTexture + "_Legs", 40, 56, 20))
+            {
+                FailWipe($"The equipped robe did not load its torso, sleeves and hem on {role}");
+                return;
+            }
         }
         Report($"Loopback rare vanity appearance {role} step={companionStep} head={appearance.head} body={appearance.body} legs={appearance.legs}");
         companionStep++;
+    }
+
+    private static bool CheckRobeBodySheet(Texture2D texture, string path)
+    {
+        const int frameWidth = 40;
+        const int frameHeight = 56;
+        if (!ReferenceEquals(texture, ModContent.Request<Texture2D>(path).Value)
+            || texture.Width != frameWidth * 9 || texture.Height != frameHeight * 4) return false;
+
+        // The composite sheet packs the torso, shoulder, and extended sleeve pieces into separate cells.
+        string[] layout = ["#########", "#.#######", "#####..##", "#.#######"];
+        var pixels = new Color[frameWidth * frameHeight];
+        for (int row = 0; row < layout.Length; row++)
+        {
+            for (int column = 0; column < layout[row].Length; column++)
+            {
+                Rectangle frame = new(column * frameWidth, row * frameHeight, frameWidth, frameHeight);
+                texture.GetData(0, frame, pixels, 0, pixels.Length);
+                int visible = 0;
+                foreach (Color pixel in pixels)
+                    if (pixel.A > 0) visible++;
+                if (layout[row][column] == '#' ? visible == 0 || visible == pixels.Length : visible != 0)
+                    return false;
+            }
+        }
+        return true;
     }
 
     private static bool CheckVanityFrameSheet(Texture2D texture, string path, int width, int height, int frames,
