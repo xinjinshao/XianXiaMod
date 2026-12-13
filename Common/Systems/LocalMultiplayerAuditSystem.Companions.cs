@@ -49,6 +49,8 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int ArchiveSoulMarker = 6198;
     internal const int CelestialPuppetMarker = 6199;
     internal const int CelestialPuppetContactMarker = 6200;
+    internal const int IronShardMarker = 6201;
+    internal const int IronShardNeighborMarker = 6202;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -66,6 +68,8 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal static bool IsArchiveSoul(NPC npc) => npc.ModNPC is ArchivedImmortalSoul && npc.ai[3] == ArchiveSoulMarker;
     internal static bool IsCelestialPuppet(NPC npc) => npc.ModNPC is CelestialPuppet
         && npc.ai[3] is CelestialPuppetMarker or CelestialPuppetContactMarker;
+    internal static bool IsIronShard(NPC npc) => npc.ModNPC is IronShardSpirit
+        && npc.ai[3] is IronShardMarker or IronShardNeighborMarker;
 
     public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
         IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
@@ -80,7 +84,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
                 npc.velocity = Vector2.Zero;
             return false;
         }
-        if (IsMoonbone(npc) || IsArchiveEcho(npc) || IsArchiveSoul(npc) || IsCelestialPuppet(npc))
+        if (IsMoonbone(npc) || IsArchiveEcho(npc) || IsArchiveSoul(npc) || IsCelestialPuppet(npc) || IsIronShard(npc))
         {
             npc.noGravity = true;
             npc.damage = IsCelestialPuppet(npc) && npc.ai[3] == CelestialPuppetContactMarker ? npc.defDamage : 0;
@@ -172,6 +176,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionCelestialPuppetWallStep = 80;
     private const int CompanionCelestialPuppetOpeningContactStep = 82;
     private const int CompanionCelestialPuppetShotHitStep = 84;
+    private const int CompanionIronShardStep = 86;
+    private bool companionIronNeighborsSpawned;
     private bool companionPuppetDash, companionPuppetJump, companionPuppetBolt;
     private bool companionPuppetOpeningWarning, companionPuppetJumpWarning;
     private Vector2 companionPuppetJumpAim;
@@ -1438,24 +1444,27 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckCompanionLockedAttack(Player owner, Player peer, Player local)
     {
-        bool puppet = companionStep >= CompanionCelestialPuppetStep;
+        bool ironShard = companionStep >= CompanionIronShardStep;
+        bool puppet = companionStep >= CompanionCelestialPuppetStep && !ironShard;
         bool puppetOpeningContact = companionStep == CompanionCelestialPuppetOpeningContactStep;
         bool puppetShotHit = companionStep == CompanionCelestialPuppetShotHitStep;
         bool puppetContact = companionStep == CompanionCelestialPuppetContactStep || puppetOpeningContact;
         bool puppetWall = companionStep == CompanionCelestialPuppetWallStep;
-        bool archiveSoul = companionStep >= CompanionArchiveSoulStep && !puppet;
+        bool archiveSoul = companionStep >= CompanionArchiveSoulStep && !puppet && !ironShard;
         bool archiveSoulHit = companionStep == CompanionArchiveSoulHitStep;
         bool archiveSoulWall = companionStep == CompanionArchiveSoulWallStep;
-        bool archiveEcho = companionStep >= CompanionArchiveEchoStep && !archiveSoul && !puppet;
+        bool archiveEcho = companionStep >= CompanionArchiveEchoStep && !archiveSoul && !puppet && !ironShard;
         bool archiveEchoHit = companionStep == CompanionArchiveEchoHitStep;
-        bool moonbone = companionStep >= CompanionMoonboneStep && !archiveEcho && !archiveSoul && !puppet;
-        bool resetHealth = moonbone || archiveEcho || archiveSoul || puppet;
+        bool moonbone = companionStep >= CompanionMoonboneStep && !archiveEcho && !archiveSoul && !puppet && !ironShard;
+        bool resetHealth = moonbone || archiveEcho || archiveSoul || puppet || ironShard;
         bool moonboneHit = companionStep == CompanionMoonboneHitStep;
         bool moonboneWall = companionStep == CompanionMoonboneWallStep;
         bool moonboneRange = companionStep == CompanionMoonboneRangeStep;
         bool interruptedCombo = moonboneWall || moonboneRange;
-        string enemy = puppet ? "celestial puppet" : archiveSoul ? "archive soul" : archiveEcho ? "archive echo" : moonbone ? "moonbone" : "larva";
-        bool IsAuditNpc(NPC npc) => puppet ? LoopbackCompanionTarget.IsCelestialPuppet(npc)
+        string enemy = ironShard ? "iron shard" : puppet ? "celestial puppet" : archiveSoul ? "archive soul"
+            : archiveEcho ? "archive echo" : moonbone ? "moonbone" : "larva";
+        bool IsAuditNpc(NPC npc) => ironShard ? LoopbackCompanionTarget.IsIronShard(npc)
+            : puppet ? LoopbackCompanionTarget.IsCelestialPuppet(npc)
             : archiveSoul ? LoopbackCompanionTarget.IsArchiveSoul(npc)
             : archiveEcho ? LoopbackCompanionTarget.IsArchiveEcho(npc)
             : moonbone ? LoopbackCompanionTarget.IsMoonbone(npc) : LoopbackCompanionTarget.IsLarva(npc);
@@ -1524,7 +1533,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             float movement = System.Math.Min(companionSoulMovementFrames, 70) - 45f;
             left.Y += companionSoulRebuilding ? -movement : movement;
         }
-        Vector2 observer = origin + new Vector2(0f, 112f);
+        Vector2 observer = origin + new Vector2(ironShard ? 112f : 0f, 112f);
         Vector2 outside = origin - new Vector2(704f, 0f);
         bool beginReturn = moonboneRange && companionMoonboneBlockedVerified && !companionMoonboneReturning
             && File.Exists(Path.Combine(Main.SavePath, "moonbone-reenter-range.enabled"));
@@ -1578,10 +1587,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (!companionLockedAttackSpawned)
             {
                 int slot = NPC.NewNPC(owner.GetSource_FromThis(), (int)origin.X, (int)origin.Y,
-                    puppet ? ModContent.NPCType<CelestialPuppet>()
+                    ironShard ? ModContent.NPCType<IronShardSpirit>() : puppet ? ModContent.NPCType<CelestialPuppet>()
                         : archiveSoul ? ModContent.NPCType<ArchivedImmortalSoul>() : archiveEcho ? ModContent.NPCType<ScriptureArchiveEcho>()
                         : moonbone ? ModContent.NPCType<MoonboneCultivator>() : ModContent.NPCType<StarAbyssLarva>(),
-                    ai3: puppetContact || puppetWall ? LoopbackCompanionTarget.CelestialPuppetContactMarker
+                    ai3: ironShard ? LoopbackCompanionTarget.IronShardMarker
+                        : puppetContact || puppetWall ? LoopbackCompanionTarget.CelestialPuppetContactMarker
                         : puppet ? LoopbackCompanionTarget.CelestialPuppetMarker
                         : archiveSoul ? LoopbackCompanionTarget.ArchiveSoulMarker : archiveEcho ? LoopbackCompanionTarget.ArchiveEchoMarker
                         : moonbone ? LoopbackCompanionTarget.MoonboneMarker : LoopbackCompanionTarget.LarvaMarker,
@@ -1637,6 +1647,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         foreach (NPC npc in Main.ActiveNPCs)
         {
             if (!IsAuditNpc(npc)) continue;
+            if (ironShard && npc.ai[3] != LoopbackCompanionTarget.IronShardMarker) continue;
             if (puppetWall && companionPuppetWallVerified && !companionPuppetRebuilding)
             {
                 if (WorldGen.SolidTile(wallX, CompanionWallY))
@@ -1757,7 +1768,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 phase.Position = 0;
                 using var reader = new BinaryReader(phase);
                 if (archiveEcho) reader.ReadByte(); // The shield timer precedes the volley state.
-                if (archiveSoul || puppet) phase.Position = 13; // Skip the summon binding prefix.
+                if (archiveSoul || puppet || ironShard) phase.Position = 13; // Skip the summon binding prefix.
                 byte remaining = reader.ReadByte();
                 if (remaining == 0) return;
                 Vector2 direction = new(reader.ReadSingle(), reader.ReadSingle());
@@ -1828,6 +1839,41 @@ public sealed partial class LocalMultiplayerAuditSystem
                     : archiveSoul && companionSoulRebuilding ? $"Loopback archive soul rebuilt warning {role} up-left"
                     : archiveSoul ? $"Loopback archive soul warning {role} left step={companionStep}"
                     : $"Loopback {enemy} warning {role} left");
+            }
+            if (ironShard)
+            {
+                if (local == null && !companionIronNeighborsSpawned)
+                {
+                    foreach (int offset in new[] { -80, 80 })
+                    {
+                        int slot = NPC.NewNPC(owner.GetSource_FromThis(), (int)origin.X, (int)origin.Y + offset,
+                            ModContent.NPCType<IronShardSpirit>(), ai3: LoopbackCompanionTarget.IronShardNeighborMarker,
+                            Target: owner.whoAmI);
+                        if (slot >= Main.maxNPCs)
+                        {
+                            FailWipe("the iron shard audit could not allocate its nearby swarm");
+                            return;
+                        }
+                        Main.npc[slot].Center = origin + new Vector2(0f, offset);
+                        Main.npc[slot].netUpdate = true;
+                    }
+                    companionIronNeighborsSpawned = true;
+                }
+                if (owner.statLife < CompanionCultivatorLife || peer.statLife < CompanionCultivatorLife
+                    || owner.HasBuff(disorder) || peer.HasBuff(disorder))
+                {
+                    FailWipe($"unexpected iron shard audit damage: target={owner.statLife}, observer={peer.statLife}");
+                    return;
+                }
+                if (Vector2.DistanceSquared(owner.Center, right) > 16f * 16f || npc.Center.X > origin.X - 24f) return;
+                if (Vector2.DistanceSquared(npc.velocity, new Vector2(-16.5f, 0f)) > 0.36f)
+                {
+                    FailWipe($"the iron shard did not preserve its warned direction with the live swarm bonus: {npc.velocity}");
+                    return;
+                }
+                Report($"Loopback iron shard swarm dash {role} speed=16.5 after target switched right");
+                companionStep++;
+                return;
             }
             if (puppet)
             {

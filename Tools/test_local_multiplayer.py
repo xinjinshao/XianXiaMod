@@ -966,6 +966,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "archive-soul-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_CELESTIAL_PUPPET_ONLY") == "1":
                 (save / "celestial-puppet-only.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_IRON_SHARD_ONLY") == "1":
+                (save / "iron-shard-only.enabled").touch()
         elif pills:
             (save / "pills.enabled").touch()
         elif ammo:
@@ -1394,6 +1396,22 @@ def run(engine, dotnet, package, readers, world):
                 for name, log_name in logs:
                     wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
+        if companions and os.environ.get("XIANXIA_TEST_IRON_SHARD_ONLY") == "1":
+            roles = ("server", "Reader0", "Reader1")
+            for role in roles[1:]:
+                (root / role / "companion-86.enabled").touch()
+            for role in roles[1:]:
+                wait_for(role, f"Loopback iron shard ready {role} step=86")
+            (root / "server" / "companion-86.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback iron shard warning {role} left")
+                wait_for(role, f"Loopback iron shard swarm dash {role} speed=16.5 after target switched right")
+            for role in roles:
+                (root / role / "companion-87.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback iron shard cleanup {role} step=87")
+            print("Verified live Iron Shard Spirit warning, locked dash, and live swarm speed", flush=True)
+            return
         if companions and os.environ.get("XIANXIA_TEST_CELESTIAL_PUPPET_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
             for role in roles[1:]:
