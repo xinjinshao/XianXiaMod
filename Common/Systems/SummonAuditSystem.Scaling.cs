@@ -260,7 +260,7 @@ public partial class SummonAuditSystem
         finally { (Main.netMode, Main.myPlayer, boss.active, boss.target) = original; }
     }
 
-    private static Projectile AuditSummonedSoulShot(Action<bool, string> check, ArchivedImmortalSoul soul,
+    private static Projectile AuditSummonedSoulShot(Action<bool, string> check, NPC parent, ArchivedImmortalSoul soul,
         Player target, List<Projectile> ownedProjectiles)
     {
         var original = (soul.NPC.Center, target.Center);
@@ -269,7 +269,7 @@ public partial class SummonAuditSystem
             && p.ModProjectile is BossSpiritBoltProjectile).ToArray();
         try
         {
-            soul.NPC.Center = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);
+            soul.NPC.Center = parent.Center;
             target.Center = soul.NPC.Center + Vector2.UnitX * 200f;
             for (int frame = 0; frame < 70; frame++) soul.PostAI();
             using var snapshot = new MemoryStream();
@@ -291,7 +291,7 @@ public partial class SummonAuditSystem
         finally { (soul.NPC.Center, target.Center) = original; }
     }
 
-    private static void AuditSummonedPuppetWarning(Action<bool, string> check, CelestialPuppet puppet,
+    private static void AuditSummonedPuppetWarning(Action<bool, string> check, NPC inspector, CelestialPuppet puppet,
         Player target, List<Projectile> ownedProjectiles)
     {
         NPC npc = puppet.NPC;
@@ -301,9 +301,10 @@ public partial class SummonAuditSystem
             && p.ModProjectile is BossSpiritBoltProjectile).ToArray();
         try
         {
-            npc.Center = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);
+            npc.Center = inspector.Center;
             npc.velocity = Vector2.Zero;
             target.Center = npc.Center + Vector2.UnitX * 200f;
+            check(puppet.HasValidSummonTargetForShot, "summoned puppet warning fixture stays in range of its live inspector and target");
             for (int tick = 0; tick < 100; tick++) puppet.PostAI();
             int cooldown = -1;
             using var snapshot = new MemoryStream();
@@ -333,14 +334,15 @@ public partial class SummonAuditSystem
         finally { (npc.Center, npc.velocity, target.Center) = original; }
     }
 
-    private static void AuditSummonedShardDash(Action<bool, string> check, NPC[] formation, Player target)
+    private static void AuditSummonedShardDash(Action<bool, string> check, NPC furnace, NPC[] formation, Player target)
     {
         NPC shard = formation[0];
         var original = (target.Center, shard.velocity);
         Vector2[] centers = formation.Select(npc => npc.Center).ToArray();
         try
         {
-            Vector2 origin = new(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);
+            // Keep the test formation within its source range and away from the other spawned shards.
+            Vector2 origin = furnace.Center + Vector2.UnitX * 400f;
             for (int i = 0; i < formation.Length; i++) formation[i].Center = origin + Vector2.UnitY * (i * 40f);
             shard.velocity = Vector2.Zero;
             target.Center = origin + Vector2.UnitX * 160f;

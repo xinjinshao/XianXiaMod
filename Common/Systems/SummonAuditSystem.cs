@@ -522,7 +522,7 @@ public partial class SummonAuditSystem : ModSystem
                 {
                     AuditEnemyRangedDamage(Check, puppets.First(), Main.player[0], ownedProjectiles,
                         "summoned celestial puppet", 88, 29, 260, 1);
-                    AuditSummonedPuppetWarning(Check, (CelestialPuppet)puppets.Last().ModNPC, Main.player[0], ownedProjectiles);
+                    AuditSummonedPuppetWarning(Check, inspectorNpc, (CelestialPuppet)puppets.Last().ModNPC, Main.player[0], ownedProjectiles);
                     int naturalSlot = NPC.NewNPC(new EntitySource_Misc("XianXiaPuppetBoltAudit"), x, y, ModContent.NPCType<CelestialPuppet>());
                     Check(naturalSlot >= 0 && naturalSlot < Main.maxNPCs, "registered natural puppet for bolt damage");
                     NPC naturalPuppet = Main.npc[naturalSlot];
@@ -1042,7 +1042,7 @@ public partial class SummonAuditSystem : ModSystem
                 if (shotType != 0)
                 {
                     if (deathChild.ModNPC is ArchivedImmortalSoul soul)
-                        shot = AuditSummonedSoulShot(Check, soul, Main.player[0], ownedProjectiles);
+                        shot = AuditSummonedSoulShot(Check, deathParent, soul, Main.player[0], ownedProjectiles);
                     else
                     {
                         int shotSlot = Projectile.NewProjectile(deathChild.GetSource_FromAI(), deathChild.Center,
@@ -1057,7 +1057,7 @@ public partial class SummonAuditSystem : ModSystem
                         "registered companion attack retains its lifetime and damage with a valid source");
                     if (lightningMarker)
                     {
-                        Vector2 clearSky = new(x, (Main.spawnTileY - 70) * 16f);
+                        Vector2 clearSky = deathParent.Center;
                         int markerSlot = Projectile.NewProjectile(deathChild.GetSource_FromAI(), clearSky,
                             Vector2.Zero, shotType, 10, 0f);
                         Check(markerSlot < Main.maxProjectiles, "registered second cloudling warning created");
@@ -1147,7 +1147,7 @@ public partial class SummonAuditSystem : ModSystem
                 registeredShard.ai[3]=-45;Check(registeredShard.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered old AI packet cannot refreeze active shard contact");
                 Check(registeredShard.ModNPC.PreAI()&&registeredShard.ai[3]==0,"registered old warning restored to observed completion");
                 if (registeredShard == registeredShards[0])
-                    AuditSummonedShardDash(Check, registeredShards.Take(3).ToArray(), Main.player[0]);
+                    AuditSummonedShardDash(Check, furnaceSiteNpc, registeredShards.Take(3).ToArray(), Main.player[0]);
                 using(var agedShardPacket=new MemoryStream()){registeredShard.ModNPC.SendExtraAI(new BinaryWriter(agedShardPacket));byte[] agedWire=agedShardPacket.ToArray();registeredShard.ModNPC.ReceiveExtraAI(new BinaryReader(new MemoryStream(shardBirthPacket)));using var restoredWire=new MemoryStream();registeredShard.ModNPC.SendExtraAI(new BinaryWriter(restoredWire));Check(restoredWire.ToArray().SequenceEqual(agedWire),"registered old source packet cannot extend shard life");}
                 var replacedShardSource=(byte[])shardBirthPacket.Clone();int replacementKind=registeredShard.whoAmI%3;
                 if(replacementKind==0)replacedShardSource[0]=0;else if(replacementKind==1)BitConverter.GetBytes((short)((furnaceSiteIndex+1)%Main.maxNPCs)).CopyTo(replacedShardSource,1);else BitConverter.GetBytes(furnaceSiteBoss.SummonSession+1).CopyTo(replacedShardSource,3);
