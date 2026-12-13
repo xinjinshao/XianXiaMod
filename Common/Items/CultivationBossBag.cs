@@ -7,8 +7,6 @@ namespace XianXia.Common.Items;
 
 public abstract class CultivationBossBag : ModItem
 {
-    // Reuse an original material icon until individual bag artwork is ready.
-    public override string Texture => "XianXia/Content/Items/Materials/ArtifactBlankShard";
     protected abstract int BossType { get; }
     protected abstract bool PreHardmode { get; }
     protected abstract int ExpertRewardType { get; }

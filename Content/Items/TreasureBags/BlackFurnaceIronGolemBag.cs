@@ -13,7 +13,6 @@ namespace XianXia.Content.Items.TreasureBags;
 
 public class BlackFurnaceIronGolemBag : CultivationBossBag
 {
-    public override string Texture => "XianXia/Content/Items/Materials/ArtifactBlankShard";
     protected override int BossType => ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.BlackFurnaceIronGolem>();
     protected override bool PreHardmode => true;
     protected override int ExpertRewardType => ModContent.ItemType<global::XianXia.Content.Items.ExpertRewards.FurnaceHeatGuard>();

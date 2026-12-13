@@ -1,5 +1,9 @@
 using System.Linq;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
@@ -219,6 +223,20 @@ public sealed partial class ClientSaveAuditSystem
             // Retain each earned bag and add one copy to test same-frame repeat clicks.
             var earned = specs.Select(spec => player.inventory.Take(50).Single(item =>
                 item.type == Find(spec.Boss + "Bag") && item.stack == 1)).ToArray();
+            var textures = new HashSet<Texture2D>();
+            var iconPixels = new Color[32 * 32];
+            foreach (Item bag in earned)
+            {
+                Main.instance.LoadItem(bag.type);
+                Texture2D icon = TextureAssets.Item[bag.type].Value;
+                string path = $"XianXia/Content/Items/TreasureBags/{bag.ModItem.Name}";
+                if (icon.Width != 32 || icon.Height != 32 || !textures.Add(icon)
+                    || !ReferenceEquals(icon, ModContent.Request<Texture2D>(path).Value))
+                    return BagFailure(bag.ModItem.Name + " icon binding");
+                icon.GetData(iconPixels);
+                if (!iconPixels.Any(pixel => pixel.A > 0) || !iconPixels.Any(pixel => pixel.A == 0))
+                    return BagFailure(bag.ModItem.Name + " icon pixels");
+            }
             for (int i = 0; i < 50; i++)
                 player.inventory[i] = new Item(ItemID.StoneBlock, Item.CommonMaxStack);
             bool right = Main.mouseRight, release = Main.mouseRightRelease;

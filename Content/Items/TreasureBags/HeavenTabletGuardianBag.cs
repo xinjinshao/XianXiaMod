@@ -13,7 +13,6 @@ namespace XianXia.Content.Items.TreasureBags;
 
 public class HeavenTabletGuardianBag : CultivationBossBag
 {
-    public override string Texture => "XianXia/Content/Items/Materials/ArtifactBlankShard";
     protected override int BossType => ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.HeavenTabletGuardian>();
     protected override bool PreHardmode => false;
     protected override int ExpertRewardType => ModContent.ItemType<global::XianXia.Content.Items.ExpertRewards.HeavenTabletBulwark>();
