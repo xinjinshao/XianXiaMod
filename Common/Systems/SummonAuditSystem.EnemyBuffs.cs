@@ -143,6 +143,12 @@ public partial class SummonAuditSystem
                 for (int i = 0; i < slowWall.Length; i++) slowWall[i].Restore(Main.tile[slowWallX, slowWallY + i - 1]);
                 larva.Center = previousLarvaCenter;
             }
+            actor.Center = larva.Center + new Vector2(20, 0);
+            larva.localAI[1] = 60;
+            larva.ModNPC.PostAI();
+            check(larva.localAI[1] == 59 && actor.buffTime[actor.FindBuffIndex(BuffID.Slow)] == 15 && BuffPackets() == 2,
+                "native larva recovery neither renews slow nor sends its buff packet");
+            larva.localAI[1] = 90;
             actor.Center = larva.Center + new Vector2(20, 0); actor.ClearBuff(BuffID.Slow); actor.buffImmune[BuffID.Slow] = true; larva.ModNPC.PostAI();
             check(!actor.HasBuff(BuffID.Slow) && BuffPackets() == 2, "native larva honors slow immunity without misleading packet"); actor.buffImmune[BuffID.Slow] = false;
             actor.dead = true; moth.localAI[0] = 44; moth.ModNPC.PostAI(); larva.ModNPC.PostAI();

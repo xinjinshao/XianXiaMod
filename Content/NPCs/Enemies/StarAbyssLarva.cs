@@ -20,6 +20,8 @@ public class StarAbyssLarva : ModNPC
 {
     private const int LeapWindup = 90;
     private const int LeapWarningDuration = 25;
+    private const int LeapRecovery = 90;
+    private const int LeapSlowWindow = 30;
     private Player leapTarget;
     private int leapWarning;
     private Vector2 leapDirection;
@@ -107,8 +109,9 @@ public class StarAbyssLarva : ModNPC
         NPC.localAI[0] = canSeeTarget ? Math.Min(LeapWindup, NPC.localAI[0] + 1f) : 0f;
         if (NPC.localAI[1] > 0f)
         {
+            bool canSlow = NPC.localAI[1] > LeapRecovery - LeapSlowWindow;
             NPC.localAI[1]--;
-            if (distanceSquared < 40f * 40f && canSeeTarget)
+            if (canSlow && distanceSquared < 40f * 40f && canSeeTarget)
                 global::XianXia.Common.Systems.AuthoritativeBuffSync.Apply(target, BuffID.Slow,
                 Main.netMode == NetmodeID.Server ? 30 : 2, Main.netMode == NetmodeID.Server ? 15 : -1);
             if (NPC.localAI[1] == 0f) NPC.netUpdate = true;
@@ -121,7 +124,7 @@ public class StarAbyssLarva : ModNPC
                 Vector2 leap = leapDirection * 8f;
                 leap.Y -= 4f;
                 NPC.velocity = leap;
-                NPC.localAI[1] = 90f;
+                NPC.localAI[1] = LeapRecovery;
                 NPC.netUpdate = true;
             }
         }

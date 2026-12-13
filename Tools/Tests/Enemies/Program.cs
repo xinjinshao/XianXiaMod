@@ -1037,6 +1037,16 @@ Check(Main.player[0].buffTime[BuffID.Slow]==30&&NetMessage.Sent.Count==packetsBe
 syncLarva.PostAI();Check(NetMessage.Sent.Count==packetsBefore+1,"Healthy larva slow is not sent each frame");
 Main.player[0].buffTime[BuffID.Slow]=15;syncLarva.PostAI();Check(Main.player[0].buffTime[BuffID.Slow]==30&&NetMessage.Sent.Count==packetsBefore+2,"Larva slow renews at threshold");
 Main.player[0].Center=new(40,0);Main.player[0].buffTime[BuffID.Slow]=15;syncLarva.PostAI();Check(NetMessage.Sent.Count==packetsBefore+2,"Larva forty-pixel boundary stops renewal");
+Main.player[0].Center = new(20, 0);
+syncLarva.NPC.localAI[1] = 61;
+syncLarva.PostAI();
+Check(NetMessage.Sent.Count == packetsBefore + 3 && Main.player[0].buffTime[BuffID.Slow] == 30,
+    "The last active leap frame can still refresh slow.");
+Main.player[0].buffTime[BuffID.Slow] = 15;
+syncLarva.PostAI();
+Check(NetMessage.Sent.Count == packetsBefore + 3 && Main.player[0].buffTime[BuffID.Slow] == 15
+    && syncLarva.NPC.localAI[1] == 59,
+    "The first recovery-only frame keeps the cooldown but cannot refresh slow.");
 Player[] readyBuffPlayers = Main.player;
 var staleBuffTarget = new Player { whoAmI = 1 };
 try {
