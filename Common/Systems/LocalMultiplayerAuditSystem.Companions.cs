@@ -146,9 +146,12 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionLarvaStep = 56;
     private const int CompanionMoonboneStep = 58;
     private const int CompanionMoonboneHitStep = 60;
+    private const int CompanionMoonboneWallStep = 62;
     private bool companionLockedAttackSpawned, companionLockedAttackWarned;
     private bool companionLarvaLeapt, companionLarvaSlowSeen;
     private bool companionMoonboneBolt, companionMoonboneDash, companionMoonbonePastLane, companionMoonboneClean;
+    private bool companionMoonboneWallPlaced, companionMoonboneCancelled;
+    private int companionMoonboneWarningFrames;
     private int companionLarvaPostLeapFrames;
     private const int CompanionCultivatorDodgeStep = 52;
     private const int CompanionCultivatorCoverStep = 54;
@@ -1395,10 +1398,12 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         bool moonbone = companionStep >= CompanionMoonboneStep;
         bool moonboneHit = companionStep == CompanionMoonboneHitStep;
+        bool moonboneWall = companionStep == CompanionMoonboneWallStep;
         string enemy = moonbone ? "moonbone" : "larva";
         bool IsAuditNpc(NPC npc) => moonbone ? LoopbackCompanionTarget.IsMoonbone(npc) : LoopbackCompanionTarget.IsLarva(npc);
         int disorder = ModContent.BuffType<Content.Buffs.SpiritualPressureDisorderBuff>();
         Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
+        int wallX = Main.spawnTileX - 4, wallY = CompanionWallY - 2;
         bool IsMoonboneBolt(Projectile bolt) => bolt.ModProjectile is BossSpiritBoltProjectile && bolt.damage == 80
             && Vector2.DistanceSquared(bolt.velocity, new Vector2(-9f, 0f)) < 0.25f
             && System.Math.Abs(bolt.Center.Y - origin.Y) < 12f;
@@ -1415,6 +1420,11 @@ public sealed partial class LocalMultiplayerAuditSystem
                 if (moonbone)
                     foreach (Projectile bolt in Main.ActiveProjectiles)
                         if (IsMoonboneBolt(bolt)) bolt.Kill();
+                if (companionMoonboneWallPlaced)
+                {
+                    for (int y = wallY; y < wallY + 4; y++) Main.tile[wallX, y].ClearEverything();
+                    NetMessage.SendTileSquare(-1, wallX, wallY, 1, 4);
+                }
             }
             else if (companionReturnPosition is { } position)
             {
@@ -1422,7 +1432,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
             Report(moonbone ? $"Loopback moonbone cleanup {role} step={companionStep}" : $"Loopback larva cleanup {role}");
-            if (companionStep == CompanionMoonboneStep + 1)
+            if (moonbone && companionStep < CompanionMoonboneWallStep)
             {
                 companionMoonboneBolt = companionMoonboneDash = companionMoonbonePastLane = companionMoonboneClean = false;
                 companionLockedAttackSpawned = companionLockedAttackWarned = false;
@@ -1435,7 +1445,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
         Vector2 left = origin - new Vector2(112f, 0f), right = origin + new Vector2(112f, 0f);
         Vector2 observer = origin + new Vector2(0f, 112f);
-        Vector2 target = companionLockedAttackWarned && !moonboneHit ? right : left;
+        Vector2 target = companionLockedAttackWarned && !moonboneHit && !moonboneWall ? right : left;
         if (companionLarvaLeapt)
         {
             foreach (NPC npc in Main.ActiveNPCs)
@@ -1546,6 +1556,40 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (moonbone)
             {
+                if (moonboneWall)
+                {
+                    companionMoonboneWarningFrames++;
+                    if (local == null && companionMoonboneWarningFrames == 7)
+                    {
+                        for (int y = wallY; y < wallY + 4; y++)
+                        {
+                            if (!Main.tile[wallX, y].HasTile) continue;
+                            FailWipe("the Moonbone wall audit needs empty tiles");
+                            return;
+                        }
+                        for (int y = wallY; y < wallY + 4; y++) Main.tile[wallX, y].ResetToType(TileID.Stone);
+                        NetMessage.SendTileSquare(-1, wallX, wallY, 1, 4);
+                        companionMoonboneWallPlaced = true;
+                    }
+                    using var warning = new MemoryStream();
+                    using (var writer = new BinaryWriter(warning, System.Text.Encoding.UTF8, true)) npc.ModNPC.SendExtraAI(writer);
+                    bool wallPresent = WorldGen.SolidTile(wallX, CompanionWallY);
+                    if (wallPresent && warning.GetBuffer()[0] == 0 && companionMoonboneWarningFrames <= 18)
+                        companionMoonboneCancelled = true;
+                    foreach (Projectile bolt in Main.ActiveProjectiles)
+                        companionMoonboneBolt |= IsMoonboneBolt(bolt);
+                    if (npc.velocity != Vector2.Zero || companionMoonboneBolt
+                        || owner.statLife < CompanionCultivatorLife || peer.statLife < CompanionCultivatorLife
+                        || owner.HasBuff(disorder) || peer.HasBuff(disorder))
+                    {
+                        FailWipe("the Moonbone combo remained active behind the wall");
+                        return;
+                    }
+                    if (!companionMoonboneCancelled || !wallPresent || companionMoonboneWarningFrames < 40) return;
+                    Report($"Loopback moonbone wall {role} target={owner.statLife} debuff=False observer={peer.statLife}");
+                    companionStep++;
+                    return;
+                }
                 companionMoonboneDash |= Vector2.DistanceSquared(npc.velocity, new Vector2(-12f, 0f)) < 0.36f;
                 foreach (Projectile bolt in Main.ActiveProjectiles)
                 {
