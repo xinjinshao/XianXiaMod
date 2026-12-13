@@ -12,13 +12,29 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private const int ShallowContactLife = 100;
     private int shallowContactSlot = -1, shallowContactDamage, shallowContactFrames, shallowContactLoss;
+    private int shallowContactType;
     private int? shallowPreviousLife;
     private bool shallowContactReady, shallowContactArmed, shallowContactDone;
 
     private void CheckShallowContact(bool server, Player owner, Player peer, Player local, string shared, Point floor)
     {
         string targetFile = Path.Combine(shared, "shallow-contact-target.txt");
-        int slimeType = ModContent.NPCType<WanderingSpiritSlime>();
+        if (shallowContactType == 0)
+        {
+            string target = File.ReadAllText(Path.Combine(Main.SavePath, "shallow-contact.enabled")).Trim();
+            shallowContactType = target switch
+            {
+                "" or "slime" => ModContent.NPCType<WanderingSpiritSlime>(),
+                "worm" => ModContent.NPCType<ShatteredJadeWorm>(),
+                "bat" => ModContent.NPCType<TalismanBat>(),
+                _ => 0,
+            };
+            if (shallowContactType == 0)
+            {
+                FailWipe($"Unknown shallow contact target: {target}");
+                return;
+            }
+        }
         if (local != null && shallowPreviousLife == null)
         {
             shallowPreviousLife = local.statLife;
@@ -30,17 +46,17 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             foreach (NPC npc in Main.ActiveNPCs)
             {
-                if (npc.type != slimeType || Math.Abs(npc.Center.X - floor.X * 16) > 100 * 16
+                if (npc.type != shallowContactType || Math.Abs(npc.Center.X - floor.X * 16) > 100 * 16
                     || Math.Abs(npc.Center.Y - floor.Y * 16) > 60 * 16) continue;
                 shallowContactSlot = npc.whoAmI;
-                // Bring a naturally spawned slime into the loaded chamber without changing its stats or AI.
+                // Move the naturally spawned enemy into the loaded chamber with its original stats and AI.
                 npc.Bottom = new Vector2(floor.X * 16 + 8, floor.Y * 16 - 1);
                 npc.velocity = Vector2.Zero;
                 npc.netUpdate = true;
                 NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
                 File.WriteAllText(targetFile + ".tmp", $"{shallowContactSlot}");
                 File.Move(targetFile + ".tmp", targetFile, true);
-                Report($"Loopback shallow contact natural slot={shallowContactSlot}");
+                Report($"Loopback shallow contact natural slot={shallowContactSlot} type={npc.ModNPC.Name}");
                 break;
             }
         }
@@ -49,8 +65,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             shallowContactSlot = slot;
 
         if (shallowContactSlot < 0 || shallowContactSlot >= Main.maxNPCs) return;
-        NPC slime = Main.npc[shallowContactSlot];
-        if (!slime.active || slime.type != slimeType) return;
+        NPC enemy = Main.npc[shallowContactSlot];
+        if (!enemy.active || enemy.type != shallowContactType) return;
         if (!shallowContactReady)
         {
             if (owner.statLife != ShallowContactLife || peer.statLife != ShallowContactLife) return;
@@ -61,7 +77,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 
         if (local != null)
         {
-            Vector2 position = local == owner ? slime.Center : new Vector2((floor.X + 9) * 16 + 8, floor.Y * 16 - local.height / 2f);
+            Vector2 position = local == owner ? enemy.Center : new Vector2((floor.X + 9) * 16 + 8, floor.Y * 16 - local.height / 2f);
             PinCompanionPlayer(local, position);
             if (!shallowContactArmed)
             {
@@ -91,13 +107,14 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     internal void RecordShallowContact(Player player, NPC npc, Player.HurtInfo hit)
     {
-        if (role != "Reader0" || !shallowContactArmed || player != Main.LocalPlayer || npc.whoAmI != shallowContactSlot) return;
+        if (role != "Reader0" || !shallowContactArmed || player != Main.LocalPlayer
+            || npc.whoAmI != shallowContactSlot || npc.type != shallowContactType) return;
         if (shallowContactDamage != 0 || hit.Damage <= 0)
         {
-            FailWipe("Shallow contact received an invalid or repeated slime hit");
+            FailWipe("Shallow contact received an invalid or repeated enemy hit");
             return;
         }
         shallowContactDamage = hit.Damage;
-        Report($"Loopback shallow contact native hit {role} damage={hit.Damage} defense={(int)player.statDefense}");
+        Report($"Loopback shallow contact native hit {role} damage={hit.Damage} defense={(int)player.statDefense} type={npc.ModNPC.Name}");
     }
 }

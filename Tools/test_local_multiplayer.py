@@ -1025,7 +1025,8 @@ def run(engine, dotnet, package, readers, world):
                 if os.environ.get("XIANXIA_TEST_SHALLOW_POPULATION") == "1":
                     (save / "shallow-population.enabled").touch()
                     if os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT") == "1":
-                        (save / "shallow-contact.enabled").touch()
+                        target = os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT_TARGET", "slime")
+                        (save / "shallow-contact.enabled").write_text(target, encoding="ascii")
                 if os.environ.get("XIANXIA_TEST_HEAVEN_HARVEST") == "1":
                     (save / "heaven-population-harvest.enabled").touch()
                 if os.environ.get("XIANXIA_TEST_HEAVEN_RECOVERY") == "1":
@@ -1499,6 +1500,10 @@ def run(engine, dotnet, package, readers, world):
             for role in roles[1:]:
                 wait_for(role, f"Loopback heaven population ready {role}")
             if os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT") == "1":
+                target = os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT_TARGET", "slime")
+                enemy_name = {"slime": "WanderingSpiritSlime", "worm": "ShatteredJadeWorm", "bat": "TalismanBat"}.get(target)
+                if enemy_name is None:
+                    raise ValueError(f"Unknown shallow contact target: {target!r}")
                 (root / "shallow-contact-start.enabled").touch()
                 wait_for("server", "Loopback shallow contact natural slot=", timeout=240)
                 for role in roles:
@@ -1506,15 +1511,18 @@ def run(engine, dotnet, package, readers, world):
                 (root / "shallow-contact-expose.enabled").touch()
                 wait_for("Reader0", "Loopback shallow contact native hit Reader0 damage=")
                 hit_log = (root / "Reader0.log").read_text(encoding="utf8", errors="replace")
-                damage = int(re.search(r"Loopback shallow contact native hit Reader0 damage=(\d+)", hit_log).group(1))
-                if not 0 < damage < 100:
-                    raise RuntimeError(f"Shallow contact did not leave the test player alive: damage={damage}")
+                hit = re.search(rf"Loopback shallow contact native hit Reader0 damage=(\d+) defense=(\d+) type={enemy_name}\b", hit_log)
+                if not hit:
+                    raise RuntimeError(f"Shallow contact hit did not come from {enemy_name}")
+                damage, defense = map(int, hit.groups())
+                if not 0 < damage < 100 or defense != 0:
+                    raise RuntimeError(f"Unexpected shallow contact sample: damage={damage}, defense={defense}")
                 for role in roles:
                     wait_for(role, f"Loopback shallow contact settled {role} loss={damage} life={100 - damage} observer=100")
                 for role in roles:
                     (root / role / "heaven-population-finish.enabled").touch()
                     wait_for(role, f"Loopback heaven population finished {role}")
-                print(f"Verified native shallow slime contact and life synchronization: damage={damage}", flush=True)
+                print(f"Verified native {enemy_name} contact and life synchronization: damage={damage}", flush=True)
                 return
             (root / "server" / "heaven-population-start.enabled").touch()
             shallow = os.environ.get("XIANXIA_TEST_SHALLOW_POPULATION") == "1"
