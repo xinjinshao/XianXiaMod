@@ -1001,6 +1001,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "rare-decorations-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_DECORATION_PLACEMENT") == "1":
                 (save / "rare-decoration-placement.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_RARE_LAMP_VISUAL") == "1":
+                (save / "rare-lamp-visual.enabled").touch()
         elif pills:
             (save / "pills.enabled").touch()
         elif ammo:
@@ -1429,6 +1431,15 @@ def run(engine, dotnet, package, readers, world):
                 for name, log_name in logs:
                     wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
+        if companions and os.environ.get("XIANXIA_TEST_RARE_LAMP_VISUAL") == "1":
+            roles = ("server", "Reader0", "Reader1")
+            for step in range(180, 183):
+                for role in roles:
+                    (root / role / f"companion-{step}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback rare lamp visual {role} step={step}")
+            print("Verified the rare lamp lights the scene on both rendered clients", flush=True)
+            return
         if companions and os.environ.get("XIANXIA_TEST_RARE_DECORATION_PLACEMENT") == "1":
             roles = ("server", "Reader0", "Reader1")
             names = ("SpiritVeinWyrmTrophy", "AbyssalStarWombLamp", "MedicineKingCauldronDecoration", "SilentTabletDecoration")

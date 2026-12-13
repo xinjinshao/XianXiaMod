@@ -25,6 +25,12 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     public override void ModifyScreenPosition()
     {
+        if (phase == Phase.Companions && role != null && companionStep >= RareLampVisualStart)
+        {
+            Main.screenPosition = RareLampVisualOrigin.ToVector2() * 16
+                - new Vector2(Main.screenWidth, Main.screenHeight) * 0.5f;
+            return;
+        }
         if (!EdgeView) return;
         float zoom = role == "Reader0" ? 1f : 2f;
         Main.screenPosition.Y = markerY - Main.screenHeight * 0.5f * (1f + 1f / zoom) - 540f;
@@ -38,6 +44,11 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     public override void PostDrawInterface(Microsoft.Xna.Framework.Graphics.SpriteBatch spriteBatch)
     {
+        if (phase == Phase.Companions && role != null && companionStep >= RareLampVisualStart)
+        {
+            CaptureRareLampFrame(spriteBatch.GraphicsDevice);
+            return;
+        }
         bool edge = EdgeView;
         // Give scene layers time to redraw after the camera jump.
         if (edge && wormTicks - warningTick < 26) return;
