@@ -21,6 +21,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int tabletSpawnPoolCalls;
     private int tabletLootCycle, tabletLootStable;
     private bool tabletLootDefeated, tabletLootReported;
+    private int tabletLootDecree, tabletLootJade, tabletPickupStable;
+    private (int OwnerDecree, int OwnerJade, int PeerDecree, int PeerJade)? tabletPickupBaseline;
 
     private void CheckTabletGuardSpawn(bool server, Player owner, Player peer, Player local)
     {
@@ -56,7 +58,19 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (local != null)
         {
             companionReturnPosition ??= local.Center;
-            PinCompanionPlayer(local, new Vector2(x * 16 + (local == owner ? -16 : 16), y * 16 - local.height / 2f));
+            Vector2 destination = new(x * 16 + (local == owner ? -16 : 16), y * 16 - local.height / 2f);
+            if (local == owner && tabletLootReported && TabletLootMarker("pickup"))
+            {
+                int decree = ModContent.ItemType<BrokenDecreeItem>();
+                int jade = ModContent.ItemType<BrokenHeavenJade>();
+                foreach (Item item in Main.ActiveItems)
+                {
+                    if (item.type != decree && item.type != jade) continue;
+                    destination = item.Center;
+                    break;
+                }
+            }
+            PinCompanionPlayer(local, destination);
             local.immune = true;
             local.immuneTime = Math.Max(2, local.immuneTime);
             if (++companionPositionFrames % 5 == 0)
@@ -109,7 +123,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
         }
         if (awaitingLoot)
-            CheckTabletGuardLoot(server, owner, type);
+            CheckTabletGuardLoot(server, owner, peer, type);
         if (!File.Exists(Path.Combine(Main.SavePath, "tablet-guard-spawn-cleanup.enabled"))) return;
         if (server)
         {
@@ -137,10 +151,12 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool TabletLootMarker(string action) =>
         File.Exists(Path.Combine(Main.SavePath, $"tablet-loot-{tabletLootCycle}-{action}.enabled"));
 
-    private void CheckTabletGuardLoot(bool server, Player owner, int guardType)
+    private void CheckTabletGuardLoot(bool server, Player owner, Player peer, int guardType)
     {
         int decree = ModContent.ItemType<BrokenDecreeItem>();
         int jade = ModContent.ItemType<BrokenHeavenJade>();
+        tabletPickupBaseline ??= (CountTabletInventory(owner, decree), CountTabletInventory(owner, jade),
+            CountTabletInventory(peer, decree), CountTabletInventory(peer, jade));
         if (server && !tabletLootDefeated)
         {
             foreach (NPC npc in Main.ActiveNPCs)
@@ -189,25 +205,57 @@ public sealed partial class LocalMultiplayerAuditSystem
                 if (tabletLootStable < 30) return;
             }
             Report($"Loopback tablet loot {role} cycle={tabletLootCycle} decree={decreeStack} jade={jadeStack}");
+            tabletLootDecree = decreeStack;
+            tabletLootJade = jadeStack;
             tabletLootReported = true;
         }
-        if (!TabletLootMarker("clear")) return;
-        if (server)
+        if (TabletLootMarker("pickup"))
         {
-            foreach (Item item in Main.ActiveItems)
-            {
-                if (item.type != decree && item.type != jade) continue;
-                int slot = item.whoAmI;
-                item.TurnToAir();
-                NetMessage.SendData(MessageID.SyncItem, number: slot);
-            }
+            var baseline = tabletPickupBaseline.Value;
+            int ownerDecree = CountTabletInventory(owner, decree), ownerJade = CountTabletInventory(owner, jade);
+            int peerDecree = CountTabletInventory(peer, decree), peerJade = CountTabletInventory(peer, jade);
+            bool settled = CountTabletLoot(decree) == 0 && CountTabletLoot(jade) == 0
+                && ownerDecree == baseline.OwnerDecree + tabletLootDecree && ownerJade == baseline.OwnerJade + tabletLootJade
+                && peerDecree == baseline.PeerDecree && peerJade == baseline.PeerJade;
+            if (!settled && Main.GameUpdateCount % 300 == 0)
+                Report($"Loopback tablet pickup waiting {role} cycle={tabletLootCycle} "
+                    + $"loose={CountTabletLoot(decree)}/{CountTabletLoot(jade)} "
+                    + $"collector={ownerDecree - baseline.OwnerDecree}/{ownerJade - baseline.OwnerJade} "
+                    + $"observer={peerDecree - baseline.PeerDecree}/{peerJade - baseline.PeerJade}");
+            tabletPickupStable = settled ? tabletPickupStable + 1 : 0;
+            if (tabletPickupStable < 30) return;
+            Report($"Loopback tablet loot picked {role} cycle={tabletLootCycle} decree={tabletLootDecree} jade={tabletLootJade} observer=0");
         }
-        else if (CountTabletLoot(decree) != 0 || CountTabletLoot(jade) != 0)
-            return;
-        Report($"Loopback tablet loot cleared {role} cycle={tabletLootCycle}");
+        else
+        {
+            if (!TabletLootMarker("clear")) return;
+            if (server)
+            {
+                foreach (Item item in Main.ActiveItems)
+                {
+                    if (item.type != decree && item.type != jade) continue;
+                    int slot = item.whoAmI;
+                    item.TurnToAir();
+                    NetMessage.SendData(MessageID.SyncItem, number: slot);
+                }
+            }
+            else if (CountTabletLoot(decree) != 0 || CountTabletLoot(jade) != 0)
+                return;
+            Report($"Loopback tablet loot cleared {role} cycle={tabletLootCycle}");
+        }
         tabletLootCycle++;
-        tabletLootStable = 0;
+        tabletLootStable = tabletPickupStable = 0;
+        tabletPickupBaseline = null;
         tabletLootDefeated = tabletLootReported = false;
+    }
+
+    private static int CountTabletInventory(Player player, int type)
+    {
+        int stack = 0;
+        for (int slot = 0; slot < 58; slot++)
+            if (player.inventory[slot].type == type)
+                stack += player.inventory[slot].stack;
+        return stack;
     }
 
     private static int CountTabletLoot(int type)

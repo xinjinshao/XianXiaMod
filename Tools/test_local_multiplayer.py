@@ -1478,6 +1478,7 @@ def run(engine, dotnet, package, readers, world):
             for role in roles:
                 wait_for(role, f"Loopback tablet spawn natural {role}", timeout=200)
             if os.environ.get("XIANXIA_TEST_TABLET_GUARD_LOOT") == "1":
+                pickup = os.environ.get("XIANXIA_TEST_TABLET_GUARD_PICKUP") == "1"
                 found = set()
                 for cycle in range(16):
                     for role in roles:
@@ -1490,9 +1491,15 @@ def run(engine, dotnet, package, readers, world):
                         (root / role / f"tablet-loot-{cycle}-expect-{decree}-{jade}.enabled").touch()
                         wait_for(role, f"Loopback tablet loot {role} cycle={cycle} decree={decree} jade={jade}")
                     found.update(material for material, count in (("decree", decree), ("jade", jade)) if count != "0")
-                    for role in roles:
-                        (root / role / f"tablet-loot-{cycle}-clear.enabled").touch()
-                        wait_for(role, f"Loopback tablet loot cleared {role} cycle={cycle}")
+                    if pickup:
+                        for role in roles:
+                            (root / role / f"tablet-loot-{cycle}-pickup.enabled").touch()
+                        for role in roles:
+                            wait_for(role, f"Loopback tablet loot picked {role} cycle={cycle} decree={decree} jade={jade} observer=0")
+                    else:
+                        for role in roles:
+                            (root / role / f"tablet-loot-{cycle}-clear.enabled").touch()
+                            wait_for(role, f"Loopback tablet loot cleared {role} cycle={cycle}")
                     if len(found) == 2:
                         break
                 else:
