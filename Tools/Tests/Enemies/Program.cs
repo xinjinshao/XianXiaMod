@@ -967,16 +967,40 @@ Check(worm.NPC.ai[0] == 0 && !worm.NPC.netUpdate, "A persistent wall does not qu
 using (var packet = new MemoryStream())
 {
     worm.SendExtraAI(new BinaryWriter(packet));
-    Check(packet.ToArray().SequenceEqual(new byte[] { 0 }), "A cancelled dash emits no dash particle event.");
+    Check(packet.ToArray().SequenceEqual(new byte[] { 0, 0 }), "A cancelled dash emits no dash particle event.");
 }
 Collision.LineBlocked = false;
 for (int frame = 0; frame < 119; frame++) worm.AI();
 Check(worm.NPC.ai[0] == 119 && worm.NPC.velocity.X < 3, "Worm chases for a full fresh windup after sight returns.");
+Vector2 originalWormTarget = Main.player[0].Center;
+Main.player[0].Center = worm.NPC.Center - new Vector2(100, 0);
 worm.AI();
+Main.player[0].Center = originalWormTarget;
 Check(worm.NPC.ai[0] == 0 && worm.NPC.velocity.X == 9 && worm.NPC.velocity.Y == -2 && Dust.Calls == dust,
     "Server dash triggers without particles on frame 120.");
 using(var stream=new MemoryStream()){worm.SendExtraAI(new BinaryWriter(stream));stream.Position=0;Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;var replica=new ShatteredJadeWorm();replica.NPC.velocity=new(9,-2);replica.ReceiveExtraAI(new BinaryReader(stream));Check(Dust.Calls==dust+4,"Client draws synchronized dash event");stream.Position=0;replica.ReceiveExtraAI(new BinaryReader(stream));Check(Dust.Calls==dust+4,"Duplicate state packet does not replay dash particles");replica.NPC.ai[0]=119;replica.AI();Check(replica.NPC.ai[0]==119&&replica.NPC.velocity.X==9,"Client never advances dash or writes velocity");}
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=true;worm.NPC.ai[0]=119;worm.AI();Check(worm.NPC.ai[0]==0&&worm.NPC.velocity.X==0&&worm.NPC.netUpdate,"No target stops horizontal attack and clears timer");
+Main.player[0].dead = false;
+Main.player[0].Center = worm.NPC.Center + new Vector2(100, 0);
+for (int frame = 0; frame < 95; frame++) worm.AI();
+using (var phase = new MemoryStream())
+{
+    using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) worm.SendExtraAI(writer);
+    phase.Position = 0;
+    using var reader = new BinaryReader(phase);
+    var replica = new ShatteredJadeWorm();
+    replica.ReceiveExtraAI(reader);
+    Main.netMode = NetmodeID.MultiplayerClient;
+    Main.dedServ = false;
+    int priorDust = Dust.Calls;
+    replica.AI();
+    Vector2 indicated = new Vector2(9, -2).SafeNormalize(Vector2.UnitX);
+    Check(phase.GetBuffer()[1] == 25 && Dust.Calls == priorDust + 1
+        && Dust.LastPosition == replica.NPC.Center + indicated * 36f && replica.NPC.velocity == Vector2.Zero,
+        "The worm replica telegraphs the real upward dash angle without moving.");
+}
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
 Console.WriteLine($"Enemy assertions: {checks}.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var iron=new IronShardSpirit();iron.SetDefaults();iron.NPC.type=10;Main.npc=[iron.NPC];for(int i=0;i<74;i++)iron.PostAI();Check(iron.NPC.localAI[0]==74&&iron.NPC.velocity.X==0,"Iron spirit waits 75 ticks");iron.PostAI();Check(iron.NPC.velocity.X==11&&iron.NPC.netUpdate,"Solo iron dash has base speed and sync");

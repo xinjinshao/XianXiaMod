@@ -1093,7 +1093,7 @@ public partial class SummonAuditSystem
                     worm.AI();
                     worm.SendExtraAI(writer);
                     check(enemy.ai[0] == 0 && enemy.velocity.X > 0 && enemy.velocity.X < 3
-                        && enemy.velocity.Y == 0 && enemy.netUpdate && packet.ToArray().SequenceEqual(new byte[] { 0 }),
+                        && enemy.velocity.Y == 0 && enemy.netUpdate && packet.ToArray().SequenceEqual(new byte[] { 0, 0 }),
                         "native wall cancels worm dash without a dash event while pursuit continues");
                     enemy.netUpdate = false;
                     worm.AI();
@@ -1104,14 +1104,28 @@ public partial class SummonAuditSystem
                 {
                     RestoreWall();
                 }
-                for (int frame = 0; frame < windup - 1; frame++) worm.AI();
+                for (int frame = 0; frame < 95; frame++) worm.AI();
+                using (var warning = new MemoryStream())
+                {
+                    using (var warningWriter = new BinaryWriter(warning, System.Text.Encoding.UTF8, true))
+                        worm.SendExtraAI(warningWriter);
+                    warning.Position = 0;
+                    using var warningReader = new BinaryReader(warning);
+                    check(warningReader.ReadByte() == 0 && warningReader.ReadByte() == 25
+                        && new Vector2(warningReader.ReadSingle(), warningReader.ReadSingle()) == Vector2.UnitX,
+                        "native worm advertises its locked aim and countdown without emitting a dash event");
+                }
+                for (int frame = 95; frame < windup - 1; frame++) worm.AI();
                 check(enemy.ai[0] == windup - 1 && enemy.velocity.X < 3 && enemy.velocity.Y == 0,
                     "native worm completes a fresh windup after sight returns");
                 enemy.netUpdate = false;
-                worm.AI();
+                Vector2 beforeWormDash = actor.Center;
+                actor.Center = enemy.Center - new Vector2(160, 0);
+                try { worm.AI(); }
+                finally { actor.Center = beforeWormDash; }
                 worm.SendExtraAI(writer);
                 check(enemy.ai[0] == 0 && Vector2.DistanceSquared(enemy.velocity, new Vector2(9, -2)) < 0.000001f
-                    && enemy.netUpdate && packet.ToArray().SequenceEqual(new byte[] { 0, 1 }),
+                    && enemy.netUpdate && packet.ToArray().SequenceEqual(new byte[] { 0, 0, 1, 0 }),
                     "native worm advances the dash event once on its real firing frame");
                 for (int frame = 0; frame < windup - 1; frame++) worm.AI();
                 int targetSlot = enemy.target;
@@ -1124,12 +1138,12 @@ public partial class SummonAuditSystem
                     enemy.netUpdate = false;
                     worm.AI();
                     worm.SendExtraAI(writer);
-                    check(enemy.ai[0] == 1 && enemy.netUpdate && packet.ToArray().SequenceEqual(new byte[] { 0, 1, 1 }),
+                    check(enemy.ai[0] == 1 && enemy.netUpdate && packet.ToArray().SequenceEqual(new byte[] { 0, 0, 1, 0, 1, 0 }),
                         "native same-slot worm retarget synchronizes windup reset without emitting a dash event");
                     for (int frame = 1; frame < windup; frame++) worm.AI();
                     worm.SendExtraAI(writer);
                     check(enemy.ai[0] == 0 && Vector2.DistanceSquared(enemy.velocity, new Vector2(-9, -2)) < 0.000001f
-                        && packet.ToArray().SequenceEqual(new byte[] { 0, 1, 1, 2 }),
+                        && packet.ToArray().SequenceEqual(new byte[] { 0, 0, 1, 0, 1, 0, 2, 0 }),
                         "native worm dashes toward its replacement only after a fresh 120-frame windup");
                 }
                 finally

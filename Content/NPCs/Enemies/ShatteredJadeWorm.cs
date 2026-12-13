@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.GameContent.Bestiary;
@@ -14,6 +15,10 @@ public class ShatteredJadeWorm : SpiritTideEligibleEnemy
 {
     private byte dashSequence;
     private Player dashTarget;
+    private const int DashInterval = 120;
+    private const int WarningDuration = 25;
+    private int dashWarning;
+    private Vector2 dashDirection;
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -55,6 +60,8 @@ public class ShatteredJadeWorm : SpiritTideEligibleEnemy
         if (Main.netMode == NetmodeID.MultiplayerClient)
         {
             NPC.rotation = NPC.velocity.LengthSquared() > 16f ? NPC.velocity.ToRotation() : NPC.velocity.X * 0.05f;
+            DrawDashWarning();
+            if (dashWarning > 0) dashWarning--;
             return;
         }
         if (!NPC.GetGlobalNPC<global::XianXia.Common.Systems.SpiritTideEnemies>().CanAttack
@@ -63,6 +70,7 @@ public class ShatteredJadeWorm : SpiritTideEligibleEnemy
             if (NPC.ai[0] != 0f || NPC.velocity.X != 0f) NPC.netUpdate = true;
             NPC.ai[0] = 0f;
             dashTarget = null;
+            ClearDashWarning();
             NPC.velocity.X = 0f;
             return;
         }
@@ -70,6 +78,7 @@ public class ShatteredJadeWorm : SpiritTideEligibleEnemy
         {
             if (NPC.ai[0] != 0f) NPC.netUpdate = true;
             NPC.ai[0] = 0f;
+            ClearDashWarning();
         }
         dashTarget = target;
         bool canSeeTarget = Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height);
@@ -77,22 +86,50 @@ public class ShatteredJadeWorm : SpiritTideEligibleEnemy
         {
             if (NPC.ai[0] != 0f) NPC.netUpdate = true;
             NPC.ai[0] = 0f;
+            ClearDashWarning();
         }
-        if (!canSeeTarget || ++NPC.ai[0] < 120f)
+        if (!canSeeTarget || ++NPC.ai[0] < DashInterval)
         {
+            int remaining = DashInterval - (int)NPC.ai[0];
+            if (canSeeTarget && remaining <= WarningDuration)
+            {
+                if (dashWarning == 0)
+                {
+                    dashDirection = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX);
+                    NPC.netUpdate = true;
+                }
+                dashWarning = remaining;
+                DrawDashWarning();
+            }
             NPC.velocity.X = MathHelper.Lerp(NPC.velocity.X, Math.Sign(target.Center.X - NPC.Center.X) * 2.5f, 0.04f);
             NPC.rotation = NPC.velocity.X * 0.05f;
             if (canSeeTarget && NPC.ai[0] % 30f == 0f) NPC.netUpdate = true;
             return;
         }
-        Vector2 dash = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 9f;
-        dash.Y -= 2f;
-        NPC.velocity = dash;
-        NPC.rotation = NPC.velocity.ToRotation();
         NPC.ai[0] = 0f;
+        if (dashWarning == 0) return;
+        NPC.velocity = DashVelocity();
+        ClearDashWarning();
+        NPC.rotation = NPC.velocity.ToRotation();
         dashSequence = unchecked((byte)(dashSequence + 1));
         NPC.netUpdate = true;
         DrawDash();
+    }
+
+    private Vector2 DashVelocity() => dashDirection * 9f - Vector2.UnitY * 2f;
+
+    private void DrawDashWarning()
+    {
+        if (Main.dedServ || dashWarning <= 0 || dashWarning % 5 != 0) return;
+        Vector2 direction = DashVelocity().SafeNormalize(Vector2.UnitX);
+        Dust.NewDust(NPC.Center + direction * 36f, 6, 6, DustID.Stone, direction.X * 2f, direction.Y * 2f);
+    }
+
+    private void ClearDashWarning()
+    {
+        if (dashWarning > 0) NPC.netUpdate = true;
+        dashWarning = 0;
+        dashDirection = Vector2.Zero;
     }
 
     private void DrawDash()
@@ -102,11 +139,25 @@ public class ShatteredJadeWorm : SpiritTideEligibleEnemy
             Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Stone, -NPC.velocity.X * 0.2f, -NPC.velocity.Y * 0.2f);
     }
 
-    public override void SendExtraAI(System.IO.BinaryWriter writer) => writer.Write(dashSequence);
+    public override void SendExtraAI(BinaryWriter writer)
+    {
+        writer.Write(dashSequence);
+        writer.Write((byte)dashWarning);
+        if (dashWarning == 0) return;
+        writer.Write(dashDirection.X);
+        writer.Write(dashDirection.Y);
+    }
 
-    public override void ReceiveExtraAI(System.IO.BinaryReader reader)
+    public override void ReceiveExtraAI(BinaryReader reader)
     {
         byte sequence = reader.ReadByte();
+        byte remaining = reader.ReadByte();
+        Vector2 direction = remaining == 0 ? Vector2.Zero : new Vector2(reader.ReadSingle(), reader.ReadSingle());
+        float lengthSquared = direction.LengthSquared();
+        if (remaining > WarningDuration || !float.IsFinite(lengthSquared) || lengthSquared < 0.99f || lengthSquared > 1.01f)
+            remaining = 0;
+        dashWarning = remaining;
+        dashDirection = remaining == 0 ? Vector2.Zero : direction;
         if (sequence != dashSequence)
         {
             dashSequence = sequence;
