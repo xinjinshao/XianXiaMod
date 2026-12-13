@@ -54,6 +54,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int IronShardContactMarker = 6203;
     internal const int JadeWormMarker = 6204;
     internal const int JadeWormContactMarker = 6205;
+    internal const int TalismanBatMarker = 6206;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -75,12 +76,19 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
         && npc.ai[3] is IronShardMarker or IronShardNeighborMarker or IronShardContactMarker;
     internal static bool IsJadeWorm(NPC npc) => npc.ModNPC is ShatteredJadeWorm
         && npc.ai[3] is JadeWormMarker or JadeWormContactMarker;
+    internal static bool IsTalismanBat(NPC npc) => npc.ModNPC is TalismanBat && npc.ai[3] == TalismanBatMarker;
 
     public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
         IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
 
     public override bool PreAI(NPC npc)
     {
+        if (IsTalismanBat(npc))
+        {
+            npc.Center = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);
+            npc.velocity = Vector2.Zero;
+            return false;
+        }
         if (IsJadeWorm(npc))
         {
             npc.noGravity = true;
@@ -336,6 +344,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
         Player local = server ? null : Main.LocalPlayer;
+        if (companionStep >= CompanionTalismanBatStep)
+        {
+            CheckCompanionTalismanBat(owner, peer, local);
+            return;
+        }
         if (companionStep >= CompanionLarvaStep)
         {
             CheckCompanionLockedAttack(owner, peer, local);
