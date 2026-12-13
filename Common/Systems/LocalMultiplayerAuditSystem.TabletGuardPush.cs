@@ -20,12 +20,27 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool tabletGuardWallRemoved;
     private bool tabletGuardWallBuilt;
     private int tabletGuardSent;
+    private bool tabletGuardSwap;
+    private int tabletGuardSwapStage;
+    private ulong tabletGuardWindupStarted;
     private static Vector2 TabletGuardWallOrigin => new(Main.spawnTileX * 16, CompanionWallY * 16 + 8);
+    private static Vector2 TabletGuardOpenOrigin => new(Main.spawnTileX * 16, CompanionWallY * 16);
 
     public override void PreUpdateNPCs()
     {
-        if (Main.netMode != NetmodeID.Server || role == null || !tabletGuardWallBuilt
-            || tabletGuardWallRemoved || tabletGuardIndex < 0 || companionStep != TabletGuardPushStep) return;
+        if (Main.netMode != NetmodeID.Server || role == null || tabletGuardIndex < 0
+            || companionStep != TabletGuardPushStep) return;
+        if (tabletGuardSwap && tabletGuardSent == 0)
+        {
+            Vector2 target = TabletGuardOpenOrigin;
+            PinCompanionPlayer(Main.player[0], target);
+            PinCompanionPlayer(Main.player[1], target - Vector2.UnitX * 77f);
+            NPC guardFixture = Main.npc[tabletGuardIndex];
+            guardFixture.Center = target - Vector2.UnitX * 120f;
+            guardFixture.velocity = Vector2.Zero;
+            return;
+        }
+        if (!tabletGuardWallBuilt || tabletGuardWallRemoved) return;
         Vector2 origin = TabletGuardWallOrigin;
         PinCompanionPlayer(Main.player[0], origin);
         NPC guard = Main.npc[tabletGuardIndex];
@@ -35,7 +50,15 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     internal void ObserveTabletGuardPush(Player target)
     {
-        if (role == null || companionStep != TabletGuardPushStep || !tabletGuardWallBuilt) return;
+        if (role == null || companionStep != TabletGuardPushStep) return;
+        if (tabletGuardSwap)
+        {
+            if (target.whoAmI != 1 || tabletGuardSwapStage != 3
+                || Main.GameUpdateCount - tabletGuardWindupStarted < 160 || ++tabletGuardSent != 1)
+                FailWipe($"Unexpected Tablet Guard push after target swap: target={target.whoAmI}, stage={tabletGuardSwapStage}");
+            return;
+        }
+        if (!tabletGuardWallBuilt) return;
         if (!tabletGuardWallRemoved || target.whoAmI != 0 || ++tabletGuardSent != 1)
             FailWipe($"Unexpected Tablet Guard push packet: target={target.whoAmI}, blocked={!tabletGuardWallRemoved}");
     }
@@ -44,13 +67,15 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
         bool wall = File.Exists(Path.Combine(Main.SavePath, "tablet-guard-wall.enabled"));
-        Vector2 origin = wall ? TabletGuardWallOrigin : new Vector2(Main.spawnTileX * 16, CompanionWallY * 16);
-        Vector2 spectator = origin + Vector2.UnitX * 144f;
+        tabletGuardSwap = File.Exists(Path.Combine(Main.SavePath, "tablet-guard-swap.enabled"));
+        Vector2 origin = wall ? TabletGuardWallOrigin : TabletGuardOpenOrigin;
+        Vector2 spectator = origin + Vector2.UnitX * (tabletGuardSwap ? -77f : 144f);
         bool started = File.Exists(Path.Combine(Main.SavePath, "tablet-guard-start.enabled"));
         Point barrier = origin.ToTileCoordinates() - new Point(2, 3);
         if (!server)
         {
             Vector2 anchor = local == owner ? origin : spectator;
+            bool target = tabletGuardSwap ? local == peer : local == owner;
             companionReturnPosition ??= local.Center;
             if (!started)
             {
@@ -94,13 +119,13 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             float moved = local.Center.X - anchor.X;
             tabletGuardMaxDisplacement = System.Math.Max(tabletGuardMaxDisplacement, moved);
-            if (local == peer && System.Math.Abs(moved) > 0.5f)
+            if (!target && System.Math.Abs(moved) > 0.5f)
             {
                 FailWipe($"Tablet Guard moved the spectator: {moved:F2}");
                 return;
             }
-            if (companionPositionFrames < 120 || local == owner && tabletGuardMaxDisplacement < 3f) return;
-            Report($"Loopback tablet guard push {role} target={local == owner} displacement={tabletGuardMaxDisplacement:F2}");
+            if (companionPositionFrames < (tabletGuardSwap ? 240 : 120) || target && tabletGuardMaxDisplacement < 3f) return;
+            Report($"Loopback tablet guard push {role} target={target} displacement={tabletGuardMaxDisplacement:F2}");
             PinCompanionPlayer(local, companionReturnPosition.Value);
             NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             role = null;
@@ -122,7 +147,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             tabletGuardWallBuilt = true;
         }
         if (!started) return;
-        Vector2 spawn = origin - Vector2.UnitX * 43f;
+        Vector2 spawn = origin - Vector2.UnitX * (tabletGuardSwap ? 120f : 43f);
         if (tabletGuardIndex < 0)
         {
             tabletGuardIndex = NPC.NewNPC(owner.GetSource_FromThis(), (int)spawn.X, (int)spawn.Y + 24,
@@ -144,6 +169,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         NPC activeGuard = Main.npc[tabletGuardIndex];
+        if (tabletGuardSwap)
+        {
+            CheckTabletGuardTargetSwap(activeGuard, peer);
+            return;
+        }
         tabletGuardCharged |= activeGuard.localAI[1] > 0f && activeGuard.defense == 82;
         if (wall && !tabletGuardWallRemoved)
         {
@@ -191,5 +221,42 @@ public sealed partial class LocalMultiplayerAuditSystem
         NetMessage.SendData(MessageID.SyncNPC, number: tabletGuardIndex);
         Report("Loopback tablet guard push server charged and completed");
         role = null;
+    }
+
+    private void CheckTabletGuardTargetSwap(NPC guard, Player nextTarget)
+    {
+        switch (tabletGuardSwapStage)
+        {
+            case 0 when guard.localAI[1] > 0f && guard.target == 0:
+                guard.target = nextTarget.whoAmI;
+                tabletGuardSwapStage = 1;
+                break;
+            case 1:
+                if (guard.localAI[0] != 0f || guard.localAI[1] != 0f || guard.defense == 82)
+                {
+                    FailWipe("Tablet Guard retained its old charge after changing targets");
+                    return;
+                }
+                tabletGuardWindupStarted = Main.GameUpdateCount;
+                tabletGuardSwapStage = 2;
+                Report("Loopback tablet guard old charge cancelled");
+                break;
+            case 2 when guard.localAI[1] > 0f:
+                ulong elapsed = Main.GameUpdateCount - tabletGuardWindupStarted;
+                if (elapsed != 160 || guard.target != nextTarget.whoAmI)
+                {
+                    FailWipe($"Tablet Guard new target windup lasted {elapsed} ticks, target={guard.target}");
+                    return;
+                }
+                tabletGuardSwapStage = 3;
+                Report("Loopback tablet guard fresh windup ticks=160");
+                break;
+            case 3 when tabletGuardSent == 1 && guard.localAI[1] == 0f:
+                guard.active = false;
+                NetMessage.SendData(MessageID.SyncNPC, number: tabletGuardIndex);
+                Report("Loopback tablet guard push server charged and completed");
+                role = null;
+                break;
+        }
     }
 }

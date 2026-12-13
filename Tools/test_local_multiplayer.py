@@ -1009,6 +1009,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "tablet-guard-push.enabled").touch()
                 if os.environ.get("XIANXIA_TEST_TABLET_GUARD_WALL") == "1":
                     (save / "tablet-guard-wall.enabled").touch()
+                if os.environ.get("XIANXIA_TEST_TABLET_GUARD_SWAP") == "1":
+                    (save / "tablet-guard-swap.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_LAMP_VISUAL") == "1":
                 (save / "rare-lamp-visual.enabled").touch()
         elif pills:
@@ -1474,8 +1476,12 @@ def run(engine, dotnet, package, readers, world):
                     wait_for(role, f"Loopback tablet guard blocked {role} no horizontal impulse")
                 (root / "server" / "tablet-guard-open.enabled").touch()
             wait_for("server", "Loopback tablet guard push server charged and completed")
-            wait_for("Reader0", "Loopback tablet guard push Reader0 target=True")
-            wait_for("Reader1", "Loopback tablet guard push Reader1 target=False")
+            swapped = os.environ.get("XIANXIA_TEST_TABLET_GUARD_SWAP") == "1"
+            if swapped:
+                wait_for("server", "Loopback tablet guard old charge cancelled")
+                wait_for("server", "Loopback tablet guard fresh windup ticks=160")
+            wait_for("Reader0", f"Loopback tablet guard push Reader0 target={not swapped}")
+            wait_for("Reader1", f"Loopback tablet guard push Reader1 target={swapped}")
             print("Verified live Tablet Guard target displacement and spectator exclusion", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_RARE_LAMP_VISUAL") == "1":
