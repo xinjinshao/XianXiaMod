@@ -5,6 +5,8 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Buffs;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Systems;
 
@@ -22,6 +24,8 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
     private (int Head, int Body, int Legs) originalAppearance;
     private int petSlot;
     private Item golem, tablet;
+    private Item savedPetHotbarItem;
+    private int savedPetSelectedSlot;
     private int flightLimit;
     private int flightFrames;
     private bool flying;
@@ -32,6 +36,12 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
 
     internal void SetProbeControls(Player player)
     {
+        if (phase == "write" && savedPetHotbarItem != null && player == Main.LocalPlayer && ticks <= 4)
+        {
+            player.selectedItem = petSlot;
+            player.controlUseItem = ticks == 3;
+            return;
+        }
         if (phase != "read" || (jumpFrame == 0 && !flying && petFrame == 0) || Main.gameMenu || Main.netMode != NetmodeID.SinglePlayer
             || player != Main.LocalPlayer || player.name != "Reader0" || Main.worldName != "SummonProbe"
             || Main.ActivePlayerFileData.IsCloudSave || Main.ActiveWorldFileData.IsCloudSave) return;
@@ -57,6 +67,7 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
         bagFrame = killFrame = wormFrame = retreatFrame = 0;
         restoredWyrm = false;
         petFrame = 0;
+        savedPetHotbarItem = null;
         jumpFrame = cloudStarts = 0;
         stacked = false;
         flying = false;
@@ -326,16 +337,23 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
     public override void PostUpdateEverything()
     {
         if (phase == null || Main.gameMenu || Main.netMode != NetmodeID.SinglePlayer
-            || !Main.LocalPlayer.active || ++ticks < 60) return;
+            || !Main.LocalPlayer.active) return;
         bool write = phase == "write";
         if (Main.ActivePlayerFileData.IsCloudSave || Main.ActiveWorldFileData.IsCloudSave
             || Main.LocalPlayer.name != "Reader0" || Main.worldName != "SummonProbe") return;
+        Player player = Main.LocalPlayer;
+        if (++ticks <= 60 && !CheckSavedPet(player, write))
+        {
+            Mod.Logger.Error($"XianXia pet save probe failed in {phase} at tick {ticks}");
+            phase = null;
+            return;
+        }
+        if (ticks < 60) return;
         if (ticks == 60 && !CheckDecorations(write))
         {
             phase = null;
             return;
         }
-        Player player = Main.LocalPlayer;
         if (!write)
         {
             if (ticks == 60) restoredWyrm = DownedBossSystem.DownedSpiritVeinWyrm;
@@ -398,6 +416,40 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
             else
                 Mod.Logger.Error("XianXia save probe mismatch: " + actual);
         }
+    }
+
+    private bool CheckSavedPet(Player player, bool write)
+    {
+        int buff = ModContent.BuffType<SmallTabletPetBuff>();
+        int projectile = ModContent.ProjectileType<SmallTabletPetProjectile>();
+        if (write && ticks == 1)
+        {
+            petSlot = Array.FindIndex(player.inventory, 0, 10, item => item.IsAir);
+            if (petSlot < 0 || player.HasBuff(buff)) return false;
+            savedPetSelectedSlot = player.selectedItem;
+            savedPetHotbarItem = player.inventory[petSlot];
+            player.inventory[petSlot] = new Item(ModContent.ItemType<SmallTabletPet>());
+        }
+        if (write && ticks == 4 && player.itemAnimation <= 0) return false;
+        if (ticks < 12 || !write && ticks is 56 or 57) return true;
+
+        int active = 0;
+        foreach (Projectile pet in Main.ActiveProjectiles)
+        {
+            if (pet.type != projectile) continue;
+            if (pet.owner != player.whoAmI || pet.damage != 0 || pet.hostile || pet.minion || pet.hide) return false;
+            active++;
+        }
+        bool expected = write || ticks <= 55;
+        if (player.HasBuff(buff) != expected || active != (expected ? 1 : 0)) return false;
+        if (write && ticks == 60)
+        {
+            player.inventory[petSlot] = savedPetHotbarItem;
+            player.selectedItem = savedPetSelectedSlot;
+        }
+        if (!write && ticks == 55) player.ClearBuff(buff);
+        if (!write && ticks == 60) Mod.Logger.Info("XianXia saved pet restored and dismissed");
+        return true;
     }
 }
 

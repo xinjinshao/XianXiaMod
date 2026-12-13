@@ -91,6 +91,7 @@ function Start-Process {
             if ($fixture.Launches -ne 37) { $messages += "XianXia decorations restored and recovered once: 17" }
             if ($fixture.Launches -ne 35) { $messages += "XianXia masks and robe appearance restored" }
             if ($fixture.Launches -ne 33) { $messages += "XianXia pets passed use repeat switch cancel" }
+            if ($fixture.Launches -ne 51) { $messages += "XianXia saved pet restored and dismissed" }
             if ($fixture.Launches -ne 31) { $messages += "XianXia wing flights passed 120 and 180" }
             if ($fixture.Launches -ne 29) { $messages += "XianXia cloud jump passed solo and stacked" }
             if ($fixture.Launches -ne 27) { $messages += "XianXia cloud probe equipment cycle passed" }
@@ -228,7 +229,8 @@ try {
         @{ Launch = 43; Proof = "kills" },
         @{ Launch = 45; Proof = "worm deaths" },
         @{ Launch = 47; Proof = "worm retreat" },
-        @{ Launch = 49; Proof = "Electrified application" }
+        @{ Launch = 49; Proof = "Electrified application" },
+        @{ Launch = 51; Proof = "restored pet" }
     )) {
         $missingEvidence = $false
         try { & $tool @options @entry -SaveRoundTrip | Out-Null }
@@ -238,7 +240,7 @@ try {
         }
         if (!$missingEvidence -or $fixture.Launches -ne $case.Launch) { throw "Missing $($case.Proof) proof accepted" }
     }
-    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 35) { throw "Runs shared a save directory" }
+    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 36) { throw "Runs shared a save directory" }
     if ((Get-Content -LiteralPath $engineLog) -ne "unrelated log") { throw "Unrelated log was modified" }
     Write-Output "Client smoke isolation, errors, baseline and complete/incomplete Boss Checklist registration verified."
 } finally {
