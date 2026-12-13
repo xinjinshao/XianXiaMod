@@ -6,6 +6,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.ObjectData;
+using XianXia.Content.Items.Fishing;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
@@ -249,9 +250,41 @@ public partial class SummonAuditSystem
             new SpiritContractLootSource("abyssal_star_womb", ModContent.NPCType<AbyssalStarWomb>(),
                 ModContent.ItemType<AbyssalStarWombBag>(), new[] { (crystal, 48), (stones, 40) })
         };
-        AuditEarnedContractLoot(check, actor, x, y, sources, mode =>
+        AuditEarnedContractLoot(check, actor, x, y, sources, mode => CraftContract(mode, makeMembranes: true), freshProgress: true);
+
+        var enemySources = new[]
         {
-            for (int piece = 0; piece < 8; piece++) CraftProgressionAuditItem(check, actor, membrane);
+            new SpiritContractLootSource(nameof(StarEclipsedCultivator), ModContent.NPCType<StarEclipsedCultivator>(),
+                ItemID.None, new[] { (crystal, 16) }, MaxDefeats: 96)
+        };
+        AuditEarnedContractLoot(check, actor, x, y, enemySources, mode =>
+        {
+            var crate = ModContent.GetInstance<StarAbyssFishingCrate>();
+            bool NeedsCrate() => CountSpiritCraftingMaterial(actor, membrane) < 8 || CountSpiritCraftingMaterial(actor, stones) < 16;
+            var existing = Main.item.Where(item => item.active).ToHashSet();
+            check(crate.CanRightClick() && !DownedBossSystem.DownedBosses.Contains("abyssal_star_womb"),
+                $"native Star Abyss crate opens before the Star Womb defeat in mode {mode}");
+            for (int opened = 0; opened < 12 && NeedsCrate(); opened++)
+            {
+                actor.OpenFishingCrate(crate.Type);
+                foreach (Item drop in Main.item.Where(item => item.active && !existing.Contains(item)))
+                {
+                    if (drop.type == membrane || drop.type == stones)
+                        check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                            $"native Star Abyss crate material enters inventory in mode {mode}");
+                    drop.TurnToAir();
+                }
+            }
+            check(!NeedsCrate(), $"native Star Abyss crates fund the contract without crafting membranes in mode {mode}");
+            CraftContract(mode, makeMembranes: false);
+            check(!DownedBossSystem.DownedBosses.Contains("abyssal_star_womb"),
+                $"native monster and crate route yields a usable contract before the Star Womb defeat in mode {mode}");
+        }, freshProgress: true);
+
+        void CraftContract(int mode, bool makeMembranes)
+        {
+            if (makeMembranes)
+                for (int piece = 0; piece < 8; piece++) CraftProgressionAuditItem(check, actor, membrane);
             int slot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
             check(slot >= 0, $"native Star Abyss crafter has space for the Hellstone Bar fixture in mode {mode}");
             actor.inventory[slot] = new Item(ItemID.HellstoneBar, 10);
@@ -263,19 +296,20 @@ public partial class SummonAuditSystem
             check(actor.inventory[stationSlot].IsAir && actor.adjTile[cauldronTile],
                 $"native Star Pattern Cauldron can be placed and used in mode {mode}");
             int crystalsBefore = CountSpiritCraftingMaterial(actor, crystal);
+            int membranesBefore = CountSpiritCraftingMaterial(actor, membrane);
             int contractSlot = CraftProgressionAuditItem(check, actor, contract);
             check(Main.hardMode && !NPC.downedPlantBoss && !NPC.downedMoonlord
                 && !DownedBossSystem.DownedBosses.Contains("moonbone_immortal")
                 && CountSpiritCraftingMaterial(actor, ModContent.ItemType<StarCalamityCore>()) == 0
                 && CountSpiritCraftingMaterial(actor, crystal) == crystalsBefore - 8,
                 $"native Star Abyss contract consumes eight crystals and needs no late boss progression in mode {mode}");
-            check(CountSpiritCraftingMaterial(actor, membrane) == 0 && actor.inventory[contractSlot].ModItem.CanUseItem(actor),
+            check(CountSpiritCraftingMaterial(actor, membrane) == membranesBefore - 8 && actor.inventory[contractSlot].ModItem.CanUseItem(actor),
                 $"native earned Star Abyss contract consumes eight membranes and is usable in mode {mode}");
             var data = TileObjectData.GetTileData(cauldronTile, 0);
             for (int dx = 0; dx < data.Width; dx++)
             for (int dy = 0; dy < data.Height; dy++)
                 Main.tile[x + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
-        }, freshProgress: true);
+        }
     }
 
     private static int CountSpiritCraftingMaterial(Player actor, int type) =>
