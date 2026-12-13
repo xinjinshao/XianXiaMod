@@ -155,8 +155,10 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionArchiveEchoStep = 66;
     private const int CompanionArchiveEchoHitStep = 68;
     private const int CompanionArchiveSoulStep = 70;
+    private const int CompanionArchiveSoulHitStep = 72;
     private int companionSoulMovementFrames;
     private Vector2 companionSoulAim;
+    private bool companionSoulBolt;
     private Vector2 companionEchoAim;
     private int companionEchoRays, companionEchoVolleys, companionEchoShieldFrames;
     private bool companionEchoPastLane;
@@ -1413,6 +1415,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void CheckCompanionLockedAttack(Player owner, Player peer, Player local)
     {
         bool archiveSoul = companionStep >= CompanionArchiveSoulStep;
+        bool archiveSoulHit = companionStep == CompanionArchiveSoulHitStep;
         bool archiveEcho = companionStep >= CompanionArchiveEchoStep && !archiveSoul;
         bool archiveEchoHit = companionStep == CompanionArchiveEchoHitStep;
         bool moonbone = companionStep >= CompanionMoonboneStep && !archiveEcho && !archiveSoul;
@@ -1455,7 +1458,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
             Report(moonbone || archiveEcho || archiveSoul ? $"Loopback {enemy} cleanup {role} step={companionStep}" : $"Loopback larva cleanup {role}");
-            if ((moonbone && companionStep < CompanionMoonboneRangeStep) || companionStep == CompanionArchiveEchoStep + 1)
+            if ((moonbone && companionStep < CompanionMoonboneRangeStep)
+                || companionStep == CompanionArchiveEchoStep + 1 || companionStep == CompanionArchiveSoulStep + 1)
             {
                 companionMoonboneBolt = companionMoonboneDash = companionMoonbonePastLane = companionMoonboneClean = false;
                 companionMoonboneCancelled = companionMoonboneBlockedVerified = companionMoonboneFreshWarning = false;
@@ -1465,6 +1469,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionEchoPastLane = false;
                 companionEchoWallFrames = companionEchoRebuildFrames = 0;
                 companionEchoCancelled = companionEchoWallVerified = companionEchoRebuilding = false;
+                companionSoulMovementFrames = 0;
+                companionSoulBolt = false;
                 companionPositionFrames = 0;
                 companionStep++;
             }
@@ -1483,6 +1489,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool echoBehindWall = archiveEcho && companionEchoVolleys == 2 && !companionEchoRebuilding;
         Vector2 target = companionLockedAttackWarned && !moonboneHit && !interruptedCombo && !archiveEchoHit && !echoBehindWall
             ? right : left;
+        if (archiveSoulHit && companionLockedAttackWarned)
+            target = origin + companionSoulAim * 120f;
         if (moonboneRange && companionMoonboneWarningFrames >= 6 && !companionMoonboneReturning)
             target = outside;
         if (companionLarvaLeapt)
@@ -1652,27 +1660,32 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Report(moonbone ? $"Loopback moonbone warning {role} left step={companionStep}"
                     : archiveEcho && companionEchoRebuilding ? $"Loopback archive echo rebuilt warning {role} left"
                     : archiveEcho ? $"Loopback archive echo warning {role} left volley={companionEchoVolleys + 1}"
+                    : archiveSoul ? $"Loopback archive soul warning {role} left step={companionStep}"
                     : $"Loopback {enemy} warning {role} left");
             }
             if (archiveSoul)
             {
-                if (owner.statLife < CompanionCultivatorLife || peer.statLife < CompanionCultivatorLife
-                    || owner.HasBuff(disorder) || peer.HasBuff(disorder))
+                bool targetHurt = owner.statLife < CompanionCultivatorLife;
+                bool targetDebuffed = owner.HasBuff(disorder);
+                if (peer.statLife < CompanionCultivatorLife || peer.HasBuff(disorder)
+                    || (!archiveSoulHit && (targetHurt || targetDebuffed)))
                 {
                     FailWipe("the archive soul hit a player outside the warned lane");
                     return;
                 }
-                if (Vector2.DistanceSquared(owner.Center, right) > 16f * 16f) return;
                 foreach (Projectile bolt in Main.ActiveProjectiles)
                 {
                     if (bolt.ModProjectile is not BossSpiritBoltProjectile || bolt.damage != 50
                         || Vector2.DistanceSquared(bolt.velocity, companionSoulAim * 7f) > 0.04f
-                        || bolt.Center.X > origin.X - 144f
                         || Vector2.DistanceSquared(bolt.Center, origin) > 240f * 240f) continue;
-                    Report($"Loopback archive soul dodge {role} target=400 observer=400");
-                    companionStep++;
-                    return;
+                    if (archiveSoulHit || bolt.Center.X <= origin.X - 144f)
+                        companionSoulBolt = true;
                 }
+                if (!companionSoulBolt || Vector2.DistanceSquared(owner.Center, target) > 16f * 16f
+                    || (archiveSoulHit && (!targetHurt || !targetDebuffed))) return;
+                string outcome = archiveSoulHit ? "hit" : "dodge";
+                Report($"Loopback archive soul {outcome} {role} target={owner.statLife} debuff={targetDebuffed} observer={peer.statLife}");
+                companionStep++;
                 return;
             }
             if (archiveEcho)

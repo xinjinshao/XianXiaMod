@@ -1394,19 +1394,20 @@ def run(engine, dotnet, package, readers, world):
 
         if companions and os.environ.get("XIANXIA_TEST_ARCHIVE_SOUL_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
-            for role in roles[1:]:
-                (root / role / "companion-70.enabled").touch()
-            for role in roles[1:]:
-                wait_for(role, f"Loopback archive soul ready {role} step=70")
-            (root / "server" / "companion-70.enabled").touch()
-            for role in roles:
-                wait_for(role, f"Loopback archive soul warning {role} left")
-                wait_for(role, f"Loopback archive soul dodge {role} target=400 observer=400")
-            for role in roles:
-                (root / role / "companion-71.enabled").touch()
-            for role in roles:
-                wait_for(role, f"Loopback archive soul cleanup {role} step=71")
-            print("Verified live natural Archive Soul lead, locked bolt, and dodge", flush=True)
+            for step, outcome in ((70, "dodge"), (72, "hit")):
+                for role in roles[1:]:
+                    (root / role / f"companion-{step}.enabled").touch()
+                for role in roles[1:]:
+                    wait_for(role, f"Loopback archive soul ready {role} step={step}")
+                (root / "server" / f"companion-{step}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback archive soul warning {role} left step={step}")
+                    wait_for(role, f"Loopback archive soul {outcome} {role} target=")
+                for role in roles:
+                    (root / role / f"companion-{step + 1}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback archive soul cleanup {role} step={step + 1}")
+            print("Verified live natural Archive Soul predicted bolt, dodge, and hit", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_ARCHIVE_ECHO_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
