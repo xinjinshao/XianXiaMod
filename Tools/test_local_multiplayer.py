@@ -1404,6 +1404,7 @@ def run(engine, dotnet, package, readers, world):
             for role in roles:
                 wait_for(role, f"Loopback celestial puppet opening warning {role} left")
                 wait_for(role, f"Loopback celestial puppet dash {role} left")
+                wait_for(role, f"Loopback celestial puppet jumping shot warning {role} left")
                 wait_for(role, f"Loopback celestial puppet jump and bolt {role}")
                 wait_for(role, f"Loopback celestial puppet warning {role} left")
                 wait_for(role, f"Loopback celestial puppet charge {role} left after target switched right")

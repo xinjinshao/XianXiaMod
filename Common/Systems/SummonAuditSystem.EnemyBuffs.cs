@@ -1220,25 +1220,22 @@ public partial class SummonAuditSystem
                     {
                         RestoreWall();
                     }
-                    if (phase is 0 or 2)
+                    enemy.ModNPC.PostAI(); // Reacquire the target cleared by the preceding wall case.
+                    try
                     {
-                        enemy.ModNPC.PostAI(); // Reacquire the target cleared by the preceding wall case.
-                        try
-                        {
-                            AuditEnemyWarningPackets(check, actor, enemy, output, windup: 99, warningFrames: 30,
-                                interrupt: PlaceWall);
-                        }
-                        finally { RestoreWall(); }
+                        AuditEnemyWarningPackets(check, actor, enemy, output, windup: 99, warningFrames: 30,
+                            interrupt: PlaceWall);
                     }
+                    finally { RestoreWall(); }
                     for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == windup - 1 && enemy.localAI[1] == phase
                         && enemy.velocity == Vector2.Zero && NewBolts().Length == expectedBolts,
                         "native puppet waits a full windup after sight returns: " + phase);
                     int puppetCooldown = -1;
-                    check(enemy.ModNPC.CanHitPlayer(actor, ref puppetCooldown) == (phase == 1),
-                        "native puppet suppresses contact during both dash warnings: " + phase);
+                    check(!enemy.ModNPC.CanHitPlayer(actor, ref puppetCooldown),
+                        "native puppet suppresses contact during the move warning: " + phase);
                     Vector2 originalAim = actor.Center;
-                    if (phase is 0 or 2) actor.Center = enemy.Center - new Vector2(160, 0);
+                    actor.Center = enemy.Center - new Vector2(160, 0);
                     try { enemy.ModNPC.PostAI(); }
                     finally { actor.Center = originalAim; }
                     if (phase == 1) expectedBolts++;

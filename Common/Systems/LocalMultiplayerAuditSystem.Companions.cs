@@ -172,7 +172,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionCelestialPuppetWallStep = 80;
     private const int CompanionCelestialPuppetOpeningContactStep = 82;
     private bool companionPuppetDash, companionPuppetJump, companionPuppetBolt;
-    private bool companionPuppetOpeningWarning;
+    private bool companionPuppetOpeningWarning, companionPuppetJumpWarning;
+    private Vector2 companionPuppetJumpAim;
     private bool companionPuppetChargeSeen;
     private bool companionPuppetCancelled, companionPuppetWallVerified, companionPuppetRebuilding;
     private int companionPuppetWarningFrames, companionPuppetOverlapFrames;
@@ -1503,7 +1504,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionSoulMovementFrames = companionSoulWarningFrames = 0;
                 companionSoulBolt = companionSoulCancelled = false;
                 companionPuppetDash = companionPuppetJump = companionPuppetBolt = companionPuppetChargeSeen = false;
-                companionPuppetOpeningWarning = false;
+                companionPuppetOpeningWarning = companionPuppetJumpWarning = false;
                 companionPuppetWarningFrames = companionPuppetOverlapFrames = 0;
                 companionPuppetCancelled = false;
                 companionPuppetWallVerified = companionPuppetRebuilding = false;
@@ -1669,6 +1670,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 foreach (Projectile bolt in Main.ActiveProjectiles)
                 {
                     if (bolt.ModProjectile is BossSpiritBoltProjectile && bolt.damage == 29 && bolt.velocity.X < -6f
+                        && companionPuppetJumpWarning && Vector2.DistanceSquared(bolt.velocity, companionPuppetJumpAim * 7f) < 0.04f
                         && Vector2.DistanceSquared(bolt.Center, origin) < 200f * 200f)
                         companionPuppetBolt = true;
                 }
@@ -1749,6 +1751,18 @@ public sealed partial class LocalMultiplayerAuditSystem
                     }
                     if (!companionPuppetOpeningWarning) Report($"Loopback celestial puppet opening warning {role} left");
                     companionPuppetOpeningWarning = true;
+                    return;
+                }
+                if (puppet && !companionPuppetJump && !puppetOpeningContact)
+                {
+                    if (Vector2.DistanceSquared(direction, -Vector2.UnitX) > 0.0025f)
+                    {
+                        FailWipe($"the celestial puppet jumping shot warning was not leftward: {direction}");
+                        return;
+                    }
+                    if (!companionPuppetJumpWarning) Report($"Loopback celestial puppet jumping shot warning {role} left");
+                    companionPuppetJumpWarning = true;
+                    companionPuppetJumpAim = direction;
                     return;
                 }
                 float verticalSign = companionSoulRebuilding ? -1f : 1f;

@@ -113,7 +113,7 @@ public partial class CelestialPuppet : ModNPC
             ClearChargeWarning();
         }
         int phase = (int)NPC.localAI[1];
-        bool warnedMove = UsesChargeWarning && phase is 0 or 2;
+        bool warnedMove = UsesChargeWarning;
         int remaining = AttackInterval - (int)++NPC.localAI[0];
         if (remaining > 0)
         {
@@ -142,7 +142,8 @@ public partial class CelestialPuppet : ModNPC
                 break;
             case 1:
                 NPC.velocity.Y -= 8f;
-                Vector2 aim = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 7f;
+                Vector2 aim = (warnedMove ? chargeDirection
+                    : (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY)) * 7f;
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, aim,
                     ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
                     BaseDamage / 3, 0.5f);

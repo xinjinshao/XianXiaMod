@@ -62,7 +62,16 @@ Tick(1);
 Check(enemy.NPC.velocity.X == 7 && enemy.NPC.localAI[1] == 1 && Projectile.Spawns == 0 && enemy.ChargeAllowsContact,
     "The first dash follows its warned horizontal direction and restores contact.");
 Main.player[0].Center = new(100, 0);
-Tick(130);Check(enemy.NPC.velocity.Y==-8&&Projectile.Spawns==1&&enemy.NPC.localAI[1]==2,"Second attack jumps and fires once");
+Tick(100);
+Check(!enemy.ChargeAllowsContact && Projectile.Spawns == 0, "The jumping shot warns before releasing.");
+Main.player[0].Center = new(-100, 0);
+Tick(29);
+Check(Projectile.Spawns == 0 && !enemy.ChargeAllowsContact, "Changing sides cannot release the warned shot early.");
+Tick(1);
+Check(enemy.NPC.velocity.Y == -8 && Projectile.Spawns == 1 && enemy.NPC.localAI[1] == 2
+    && Projectile.LastVelocity == new Vector2(7, 0) && enemy.ChargeAllowsContact,
+    "The second attack jumps and fires once along the warning despite the player crossing behind.");
+Main.player[0].Center = new(100, 0);
 Check(Projectile.LastDamage == 29, "Puppet normal contact damage supplies a 29-damage bolt baseline.");
 enemy.NPC.netUpdate = false;
 Tick(99);
