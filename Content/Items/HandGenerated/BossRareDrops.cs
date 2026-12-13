@@ -9,12 +9,11 @@ public abstract class BossMaskReward : ModItem
     // Equip slots are assigned to the loading template, then copied to new items.
     protected override bool CloneNewInstances => true;
     private int headSlot;
-    protected abstract int VisualHead { get; }
     protected abstract int Price { get; }
     protected abstract int Rarity { get; }
 
     public override void Load() => headSlot = EquipLoader.AddEquipTexture(
-        Mod, $"Terraria/Images/Armor_Head_{VisualHead}", EquipType.Head, this);
+        Mod, Texture + "_Head", EquipType.Head, this);
 
     public override void SetStaticDefaults()
     {
@@ -35,14 +34,12 @@ public abstract class BossMaskReward : ModItem
 
 public class GardenWardenMask : BossMaskReward
 {
-    protected override int VisualHead => ArmorIDs.Head.PlanteraMask;
     protected override int Price => 1;
     protected override int Rarity => ItemRarityID.Green;
 }
 
 public class InspectorMask : BossMaskReward
 {
-    protected override int VisualHead => ArmorIDs.Head.GuyFawkesMask;
     protected override int Price => 4;
     protected override int Rarity => ItemRarityID.Yellow;
 }

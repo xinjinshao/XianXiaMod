@@ -1,5 +1,7 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Content.Items.HandGenerated;
@@ -99,7 +101,37 @@ public sealed partial class LocalMultiplayerAuditSystem
             NetMessage.SendData(MessageID.SyncEquipment, number: owner.whoAmI, number2: PlayerItemSlotID.Armor0 + VanityBodySlot);
         }
         if (++companionPositionFrames < 5 || appearance != expected) return;
+        if (local != null && companionStep is CompanionGardenMaskStep or CompanionInspectorMaskStep)
+        {
+            var mask = companionStep == CompanionGardenMaskStep
+                ? ModContent.GetInstance<GardenWardenMask>().Texture : ModContent.GetInstance<InspectorMask>().Texture;
+            if (!CheckRareMaskTexture(appearance.head, mask + "_Head"))
+            {
+                FailWipe($"The equipped mask did not load its complete custom frame sheet on {role}: {mask}");
+                return;
+            }
+        }
         Report($"Loopback rare vanity appearance {role} step={companionStep} head={appearance.head} body={appearance.body} legs={appearance.legs}");
         companionStep++;
+    }
+
+    private static bool CheckRareMaskTexture(int slot, string path)
+    {
+        Main.instance.LoadArmorHead(slot);
+        Texture2D texture = TextureAssets.ArmorHead[slot].Value;
+        const int width = 40, height = 56, frames = 20;
+        if (!ReferenceEquals(texture, ModContent.Request<Texture2D>(path).Value)
+            || texture.Width != width || texture.Height != height * frames) return false;
+        var pixels = new Color[width * height * frames];
+        texture.GetData(pixels);
+        for (int frame = 0; frame < frames; frame++)
+        {
+            int opaque = 0;
+            int start = frame * width * height;
+            for (int i = start; i < start + width * height; i++)
+                if (pixels[i].A > 0) opaque++;
+            if (opaque == 0 || opaque == width * height) return false;
+        }
+        return true;
     }
 }
