@@ -170,6 +170,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionCelestialPuppetStep = 76;
     private const int CompanionCelestialPuppetContactStep = 78;
     private const int CompanionCelestialPuppetWallStep = 80;
+    private const int CompanionCelestialPuppetOpeningContactStep = 82;
     private bool companionPuppetDash, companionPuppetJump, companionPuppetBolt;
     private bool companionPuppetOpeningWarning;
     private bool companionPuppetChargeSeen;
@@ -1436,7 +1437,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void CheckCompanionLockedAttack(Player owner, Player peer, Player local)
     {
         bool puppet = companionStep >= CompanionCelestialPuppetStep;
-        bool puppetContact = companionStep == CompanionCelestialPuppetContactStep;
+        bool puppetOpeningContact = companionStep == CompanionCelestialPuppetOpeningContactStep;
+        bool puppetContact = companionStep == CompanionCelestialPuppetContactStep || puppetOpeningContact;
         bool puppetWall = companionStep == CompanionCelestialPuppetWallStep;
         bool archiveSoul = companionStep >= CompanionArchiveSoulStep && !puppet;
         bool archiveSoulHit = companionStep == CompanionArchiveSoulHitStep;
@@ -1488,7 +1490,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report(resetHealth ? $"Loopback {enemy} cleanup {role} step={companionStep}" : $"Loopback larva cleanup {role}");
             if ((moonbone && companionStep < CompanionMoonboneRangeStep)
                 || companionStep == CompanionArchiveEchoStep + 1 || (archiveSoul && companionStep < CompanionArchiveSoulWallStep)
-                || (puppet && companionStep < CompanionCelestialPuppetWallStep))
+                || (puppet && companionStep < CompanionCelestialPuppetOpeningContactStep))
             {
                 companionMoonboneBolt = companionMoonboneDash = companionMoonbonePastLane = companionMoonboneClean = false;
                 companionMoonboneCancelled = companionMoonboneBlockedVerified = companionMoonboneFreshWarning = false;
@@ -1504,6 +1506,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionPuppetOpeningWarning = false;
                 companionPuppetWarningFrames = companionPuppetOverlapFrames = 0;
                 companionPuppetCancelled = false;
+                companionPuppetWallVerified = companionPuppetRebuilding = false;
                 companionPositionFrames = 0;
                 companionStep++;
             }
@@ -1529,7 +1532,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         if ((archiveSoulHit || archiveSoulWall) && companionLockedAttackWarned)
             target = origin + companionSoulAim * 120f;
         if (puppetContact && companionLockedAttackWarned)
-            target = companionPuppetChargeOrigin + companionPuppetAim * (companionPuppetWarningFrames < 10 ? 0f : 90f);
+            target = companionPuppetChargeOrigin + companionPuppetAim
+                * (companionPuppetWarningFrames < 18 ? 0f : puppetOpeningContact ? 60f : 90f);
         if (puppetWall && !companionPuppetRebuilding) target = left;
         if (moonboneRange && companionMoonboneWarningFrames >= 6 && !companionMoonboneReturning)
             target = outside;
@@ -1557,7 +1561,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerLifeMana, number: local.whoAmI);
                 NetMessage.SendData(MessageID.PlayerBuffs, number: local.whoAmI);
             }
-            if (++companionPositionFrames % 5 == 0)
+            if (++companionPositionFrames % 5 == 0 || (puppetContact && companionLockedAttackWarned))
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             if (companionPositionFrames == 120)
                 Report(resetHealth ? $"Loopback {enemy} ready {role} step={companionStep}" : $"Loopback larva ready {role}");
@@ -1736,7 +1740,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 byte remaining = reader.ReadByte();
                 if (remaining == 0) return;
                 Vector2 direction = new(reader.ReadSingle(), reader.ReadSingle());
-                if (puppet && !companionPuppetDash)
+                if (puppet && !companionPuppetDash && !puppetOpeningContact)
                 {
                     if (direction != -Vector2.UnitX)
                     {
@@ -1749,9 +1753,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 float verticalSign = companionSoulRebuilding ? -1f : 1f;
                 bool expectedAim = archiveSoul ? direction.X < -0.8f && direction.Y * verticalSign > 0.2f
-                    : puppet ? direction.X < -0.6f && direction.Y > 0.35f
+                    : puppet && !puppetOpeningContact ? direction.X < -0.6f && direction.Y > 0.35f
                     : Vector2.DistanceSquared(direction, -Vector2.UnitX) <= 0.0025f;
-                if (puppet)
+                if (puppet && !puppetOpeningContact)
                     expectedAim &= companionPuppetOpeningWarning && companionPuppetDash && companionPuppetJump && companionPuppetBolt;
                 if (puppet && companionPuppetRebuilding && local == null)
                     expectedAim &= companionPuppetWarningFrames == 100 && remaining == 30;
@@ -1777,7 +1781,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                 {
                     companionPuppetAim = direction;
                     companionPuppetChargeOrigin = npc.Center;
-                    if (companionPuppetRebuilding)
+                    if (puppetOpeningContact)
+                        Report($"Loopback celestial puppet opening contact warning {role}");
+                    else if (companionPuppetRebuilding)
                         Report($"Loopback celestial puppet rebuilt warning {role}");
                     else
                         Report($"Loopback celestial puppet jump and bolt {role}");
@@ -1826,10 +1832,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                 if (puppetContact)
                 {
                     companionPuppetWarningFrames++;
-                    companionPuppetChargeSeen |= Vector2.DistanceSquared(npc.velocity, companionPuppetAim * 10f) <= 0.25f;
+                    float speed = puppetOpeningContact ? 7f : 10f;
+                    companionPuppetChargeSeen |= Vector2.DistanceSquared(npc.velocity, companionPuppetAim * speed) <= 0.25f;
                     if (!companionPuppetChargeSeen && npc.Hitbox.Intersects(owner.Hitbox)
                         && ++companionPuppetOverlapFrames == 4)
-                        Report($"Loopback celestial puppet harmless overlap {role}");
+                        Report(puppetOpeningContact ? $"Loopback celestial puppet opening harmless overlap {role}"
+                            : $"Loopback celestial puppet harmless overlap {role}");
                 }
                 bool hurt = owner.statLife < CompanionCultivatorLife;
                 if ((!puppetContact || !companionPuppetChargeSeen) && hurt || peer.statLife < CompanionCultivatorLife
@@ -1841,7 +1849,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 if (puppetContact)
                 {
                     if (!companionPuppetChargeSeen || !hurt || companionPuppetOverlapFrames < 4) return;
-                    Report($"Loopback celestial puppet contact hit {role} target={owner.statLife} observer={peer.statLife}");
+                    string outcome = puppetOpeningContact ? "opening contact hit" : "contact hit";
+                    Report($"Loopback celestial puppet {outcome} {role} target={owner.statLife} observer={peer.statLife}");
                     companionStep++;
                     return;
                 }

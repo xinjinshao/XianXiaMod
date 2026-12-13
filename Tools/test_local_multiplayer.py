@@ -1438,7 +1438,20 @@ def run(engine, dotnet, package, readers, world):
                 (root / role / "companion-81.enabled").touch()
             for role in roles:
                 wait_for(role, f"Loopback celestial puppet cleanup {role} step=81")
-            print("Verified live Celestial Puppet rotation, charge contact, wall cancellation, and fresh windup", flush=True)
+            for role in roles[1:]:
+                (root / role / "companion-82.enabled").touch()
+            for role in roles[1:]:
+                wait_for(role, f"Loopback celestial puppet ready {role} step=82")
+            (root / "server" / "companion-82.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback celestial puppet opening contact warning {role}")
+                wait_for(role, f"Loopback celestial puppet opening harmless overlap {role}")
+                wait_for(role, f"Loopback celestial puppet opening contact hit {role} target=")
+            for role in roles:
+                (root / role / "companion-83.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback celestial puppet cleanup {role} step=83")
+            print("Verified live Celestial Puppet rotation, both contact windows, and wall recovery", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_ARCHIVE_SOUL_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
