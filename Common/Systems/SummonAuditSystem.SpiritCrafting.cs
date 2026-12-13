@@ -175,25 +175,44 @@ public partial class SummonAuditSystem
         int slag = ModContent.ItemType<FurnaceSlagIron>();
         int ember = ModContent.ItemType<OldFurnaceEmber>();
         int contract = ModContent.ItemType<FurnaceAshSpiritContract>();
+        int forge = ModContent.ItemType<ArtifactForge>();
+        int forgeTile = ModContent.TileType<ArtifactForgeTile>();
         for (int dx = -2; dx <= 1; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
         bool bench = WorldGen.PlaceObject(x - 2, y, TileID.WorkBenches);
-        bool forge = WorldGen.PlaceObject(x, y, ModContent.TileType<ArtifactForgeTile>());
         actor.AdjTiles();
-        check(bench && forge && actor.adjTile[TileID.WorkBenches] && actor.adjTile[ModContent.TileType<ArtifactForgeTile>()],
-            "native earned furnace crafting reaches the placed workbench and artifact forge");
+        check(bench && actor.adjTile[TileID.WorkBenches] && !actor.adjTile[forgeTile],
+            "native earned furnace crafting starts with the workbench and no artifact forge");
 
         AuditEarnedContractLoot(check, actor, x, y, new[] { new SpiritContractLootSource("black_furnace_iron_golem",
             ModContent.NPCType<BlackFurnaceIronGolem>(), ModContent.ItemType<BlackFurnaceIronGolemBag>(),
-            new[] { (slag, 16), (stones, 18) }) }, mode =>
+            new[] { (slag, 22), (stones, 28) }) }, mode =>
             {
-                check(CountSpiritCraftingMaterial(actor, ember) == 0 && CountSpiritCraftingMaterial(actor, contract) == 0,
+                check(CountSpiritCraftingMaterial(actor, ember) == 0 && CountSpiritCraftingMaterial(actor, contract) == 0
+                    && CountSpiritCraftingMaterial(actor, forge) == 0,
                     $"native furnace defeats do not grant crafted items in mode {mode}");
+                int supplySlot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
+                check(supplySlot >= 0, $"native earned furnace crafter has space for iron bars in mode {mode}");
+                actor.inventory[supplySlot] = new Item(ItemID.IronBar, 5);
+                CraftProgressionAuditItem(check, actor, ItemID.IronAnvil);
+                int forgeSlot = CraftProgressionAuditItem(check, actor, forge);
+                check(CountSpiritCraftingMaterial(actor, ItemID.IronBar) == 0 && CountSpiritCraftingMaterial(actor, ItemID.IronAnvil) == 0,
+                    $"native earned furnace forge uses a crafted Iron Anvil in mode {mode}");
+                UseCraftedArenaPlaceable(actor, forgeSlot, x, y);
+                actor.AdjTiles();
+                check(actor.inventory[forgeSlot].IsAir && actor.adjTile[forgeTile],
+                    $"native earned furnace forge can be placed and used in mode {mode}");
+
                 CraftProgressionAuditItem(check, actor, ember);
                 CraftProgressionAuditItem(check, actor, ember);
                 int contractSlot = CraftProgressionAuditItem(check, actor, contract);
                 check(CountSpiritCraftingMaterial(actor, ember) == 0 && actor.inventory[contractSlot].ModItem.CanUseItem(actor),
                     $"native earned furnace contract consumes both embers and is usable in mode {mode}");
-            });
+
+                var data = TileObjectData.GetTileData(forgeTile, 0);
+                for (int dx = 0; dx < data.Width; dx++)
+                for (int dy = 0; dy < data.Height; dy++)
+                    Main.tile[x + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
+            }, freshProgress: true);
     }
 
     private static void AuditEarnedCelestialPuppet(Action<bool, string> check, Player actor, int x, int y, int stones)
