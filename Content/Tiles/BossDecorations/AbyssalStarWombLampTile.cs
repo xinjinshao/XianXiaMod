@@ -8,7 +8,6 @@ namespace XianXia.Content.Tiles.BossDecorations;
 public class AbyssalStarWombLampTile : MasterBossMonumentTile
 {
     private const int Width = 2, Height = 3, CellSize = 16, OffFrame = Width * CellSize;
-    public override string Texture => "XianXia/Content/Tiles/SwordTabletTile";
     protected override int MonumentItem => ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.AbyssalStarWombLamp>();
 
     public override void SetStaticDefaults()
@@ -27,12 +26,6 @@ public class AbyssalStarWombLampTile : MasterBossMonumentTile
         r = 0.18f;
         g = 0.10f;
         b = 0.35f;
-    }
-
-    public override void AnimateIndividualTile(int type, int i, int j, ref int frameXOffset, ref int frameYOffset)
-    {
-        if (Main.tile[i, j].TileFrameX >= OffFrame)
-            frameXOffset -= OffFrame;
     }
 
     public override void HitWire(int i, int j)

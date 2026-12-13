@@ -1,4 +1,8 @@
+using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Content.Items.HandGenerated;
@@ -28,7 +32,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             string name = DecorationNames[i];
             int item = Mod.Find<ModItem>(name).Type;
-            int tileType = Mod.Find<ModTile>(name + "Tile").Type;
+            ModTile decoration = Mod.Find<ModTile>(name + "Tile");
+            int tileType = decoration.Type;
             int left = start + 4 * i;
             if (server && companionPositionFrames == 0)
             {
@@ -95,11 +100,42 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             ready &= units == (placed ? 0 : 1);
+            if (!server && companionStep == CompanionDecorationStep && companionPositionFrames == 0
+                && !CheckRareDecorationTexture(decoration, tileType == lamp.Type))
+            {
+                FailWipe($"Invalid rare decoration texture on {role}: {name}");
+                return;
+            }
         }
         if (++companionPositionFrames < 12 || !ready) return;
         Report($"Loopback rare decorations verified {role} step={companionStep}");
         companionPositionFrames = 0;
         if (companionStep == DecorationBreakStep) role = null;
         else companionStep++;
+    }
+
+    private static bool CheckRareDecorationTexture(ModTile decoration, bool lamp)
+    {
+        Main.instance.LoadTiles(decoration.Type);
+        Texture2D texture = TextureAssets.Tile[decoration.Type].Value;
+        int width = lamp ? 64 : 32;
+        if (decoration.Texture != "XianXia/Content/Tiles/BossDecorations/" + decoration.Name
+            || !ReferenceEquals(texture, ModContent.Request<Texture2D>(decoration.Texture).Value)
+            || texture.Width != width || texture.Height != 48) return false;
+
+        var cell = new Color[16 * 16];
+        for (int y = 0; y < texture.Height; y += 16)
+        for (int x = 0; x < texture.Width; x += 16)
+        {
+            texture.GetData(0, new Rectangle(x, y, 16, 16), cell, 0, cell.Length);
+            if (!Array.Exists(cell, pixel => pixel.A > 0)) return false;
+        }
+
+        if (!lamp) return true;
+        var dark = new Color[32 * 48];
+        var lit = new Color[dark.Length];
+        texture.GetData(0, new Rectangle(0, 0, 32, 48), lit, 0, lit.Length);
+        texture.GetData(0, new Rectangle(32, 0, 32, 48), dark, 0, dark.Length);
+        return !lit.AsSpan().SequenceEqual(dark);
     }
 }

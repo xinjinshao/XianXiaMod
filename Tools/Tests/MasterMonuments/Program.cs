@@ -26,6 +26,9 @@ lamp.ModifyLight(3, 3, ref r, ref g, ref b);
 Check(r == 0 && g == 0 && b == 0 && Main.tile[4, 5].TileFrameX == 48
     && Wiring.Skipped.Distinct().Count() == 6 && NetMessage.Updates.SequenceEqual(new[] { (3, 3, 2, 3) }),
     "One lamp pulse toggles the entire footprint and suppresses repeated wire callbacks");
+int frameX = 0, frameY = 0;
+lamp.AnimateIndividualTile(lamp.Type, 4, 5, ref frameX, ref frameY);
+Check(frameX == 0 && frameY == 0, "The lamp draws its dark sprite directly from saved off-state tile frames");
 lamp.HitWire(3, 3);
 lamp.ModifyLight(4, 5, ref r, ref g, ref b);
 Check(b > r && Main.tile[4, 5].TileFrameX == 16 && NetMessage.Updates.Count == 2, "A later pulse restores the light from another cell");

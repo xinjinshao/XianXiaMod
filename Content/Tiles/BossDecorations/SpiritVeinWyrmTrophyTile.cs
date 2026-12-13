@@ -6,6 +6,5 @@ namespace XianXia.Content.Tiles.BossDecorations;
 
 public class SpiritVeinWyrmTrophyTile : MasterBossMonumentTile
 {
-    public override string Texture => "XianXia/Content/Tiles/SwordTabletTile";
     protected override int MonumentItem => ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.SpiritVeinWyrmTrophy>();
 }

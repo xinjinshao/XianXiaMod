@@ -194,10 +194,10 @@ public partial class SummonAuditSystem
                         lamp.ModifyLight(x, y, ref red, ref green, ref blue);
                         int frameX = 0, frameY = 0;
                         lamp.AnimateIndividualTile(type, x + 1, y, ref frameX, ref frameY);
-                        check(red == 0f && green == 0f && blue == 0f && frameX == -32
+                        check(red == 0f && green == 0f && blue == 0f && frameX == 0 && frameY == 0
                             && Enumerable.Range(0, 2).All(dx => Enumerable.Range(0, 3).All(dy =>
                                 Main.tile[x + dx, y - 2 + dy].TileFrameX == 32 + dx * 16)),
-                            "native lamp wire input turns all cells off and preserves their sprite offsets");
+                            "native lamp wire input selects the dark sprite directly from the six tile frames");
                         lamp.HitWire(x, y - 2);
                         lamp.ModifyLight(x, y, ref red, ref green, ref blue);
                         check(Complete(type) && blue > red && red > 0f,
