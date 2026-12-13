@@ -379,19 +379,23 @@ public partial class SummonAuditSystem
     {
         int altar = ModContent.ItemType<SectTrialAltar>();
         int altarTile = ModContent.TileType<SectTrialAltarTile>();
-        int forge = ModContent.TileType<ArtifactForgeTile>();
+        int forge = ModContent.ItemType<ArtifactForge>();
+        int forgeTile = ModContent.TileType<ArtifactForgeTile>();
         int talisman = ModContent.ItemType<NascentSoulCloneTalisman>();
-        for (int dx = -2; dx < 4; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
-        bool placed = WorldGen.PlaceObject(x - 2, y, forge);
+        for (int dx = -5; dx < 4; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+        bool placed = WorldGen.PlaceObject(x - 5, y, TileID.WorkBenches);
         actor.AdjTiles();
-        check(placed && actor.adjTile[forge], "native Nascent Soul crafter reaches the placed artifact forge");
+        check(placed && actor.adjTile[TileID.WorkBenches] && !actor.adjTile[forgeTile] && !actor.adjTile[altarTile],
+            "native Nascent Soul crafter starts with a workbench and neither mod station");
 
         var sources = new[]
         {
+            new SpiritContractLootSource(nameof(FurnaceAshGolem), ModContent.NPCType<FurnaceAshGolem>(),
+                ItemID.None, new[] { (ModContent.ItemType<FurnaceSlagIron>(), 6) }, MaxDefeats: 64),
             new SpiritContractLootSource("formless_sword_soul", ModContent.NPCType<FormlessSwordSoul>(),
                 ModContent.ItemType<FormlessSwordSoulBag>(), new[]
                 {
-                    (ModContent.ItemType<SectTrialToken>(), 4), (ModContent.ItemType<ArtifactBlankShard>(), 8), (stones, 20)
+                    (ModContent.ItemType<SectTrialToken>(), 4), (ModContent.ItemType<ArtifactBlankShard>(), 8), (stones, 30)
                 }),
             new SpiritContractLootSource(nameof(ObsessedSwordCultivator), ModContent.NPCType<ObsessedSwordCultivator>(),
                 ItemID.None, new[] { (ModContent.ItemType<BrokenSwordIntent>(), 8) }, MaxDefeats: 64),
@@ -400,6 +404,16 @@ public partial class SummonAuditSystem
         };
         AuditEarnedContractLoot(check, actor, x, y, sources, mode =>
         {
+            int supplySlot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
+            check(supplySlot >= 0 && !actor.adjTile[forgeTile] && !actor.adjTile[altarTile],
+                $"native Nascent Soul crafter has space and begins without both stations in mode {mode}");
+            actor.inventory[supplySlot] = new Item(ItemID.IronBar, 5);
+            CraftProgressionAuditItem(check, actor, ItemID.IronAnvil);
+            int forgeSlot = CraftProgressionAuditItem(check, actor, forge);
+            UseCraftedArenaPlaceable(actor, forgeSlot, x - 2, y);
+            actor.AdjTiles();
+            check(actor.inventory[forgeSlot].IsAir && actor.adjTile[forgeTile],
+                $"native crafted artifact forge enables the Sect Trial Altar recipe in mode {mode}");
             int stationSlot = CraftProgressionAuditItem(check, actor, altar);
             UseCraftedArenaPlaceable(actor, stationSlot, x, y);
             actor.AdjTiles();
@@ -408,11 +422,15 @@ public partial class SummonAuditSystem
             int talismanSlot = CraftProgressionAuditItem(check, actor, talisman);
             check(actor.inventory[talismanSlot].ModItem.CanUseItem(actor),
                 $"native earned Nascent Soul Clone Talisman is usable in mode {mode}");
-            var data = TileObjectData.GetTileData(altarTile, 0);
-            for (int dx = 0; dx < data.Width; dx++)
-            for (int dy = 0; dy < data.Height; dy++)
-                Main.tile[x + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
-        });
+            foreach (var (stationType, anchorX) in new[] { (altarTile, x), (forgeTile, x - 2) })
+            {
+                var data = TileObjectData.GetTileData(stationType, 0);
+                for (int dx = 0; dx < data.Width; dx++)
+                for (int dy = 0; dy < data.Height; dy++)
+                    Main.tile[anchorX + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
+            }
+            actor.AdjTiles();
+        }, freshProgress: true);
     }
 
     private static void AuditEarnedContractLoot(Action<bool, string> check, Player actor, int x, int y,
