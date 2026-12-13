@@ -18,6 +18,8 @@ public class ShatteredJadeWorm : SpiritTideEligibleEnemy
     private const int DashInterval = 120;
     private const int WarningDuration = 25;
     private int dashWarning;
+    internal int DashWarningTicks => dashWarning;
+    internal byte DashSequence => dashSequence;
     private bool dashWarningActive;
     private Vector2 dashDirection;
     public override void SetStaticDefaults()

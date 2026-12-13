@@ -990,6 +990,8 @@ using (var packet = new MemoryStream())
 Collision.LineBlocked = false;
 for (int frame = 0; frame < 119; frame++) worm.AI();
 Check(worm.NPC.ai[0] == 119 && worm.NPC.velocity.X < 3, "Worm chases for a full fresh windup after sight returns.");
+Check(worm.DashWarningTicks == 1 && worm.DashSequence == 0,
+    "A warned worm still has its first release pending on frame 119.");
 int wormCooldown = -1;
 Check(!worm.CanHitPlayer(Main.player[0], ref wormCooldown), "Worm contact is disabled on the final warning frame.");
 Vector2 originalWormTarget = Main.player[0].Center;
@@ -999,6 +1001,8 @@ Main.player[0].Center = originalWormTarget;
 Check(worm.NPC.ai[0] == 0 && worm.NPC.velocity.X == 9 && worm.NPC.velocity.Y == -2 && Dust.Calls == dust,
     "Server dash triggers without particles on frame 120.");
 Check(worm.CanHitPlayer(Main.player[0], ref wormCooldown), "Worm contact resumes when the dash releases.");
+Check(worm.DashWarningTicks == 0 && worm.DashSequence == 1,
+    "Releasing the worm dash clears the warning and advances the synchronized sequence once.");
 using(var stream=new MemoryStream()){worm.SendExtraAI(new BinaryWriter(stream));stream.Position=0;Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;var replica=new ShatteredJadeWorm();replica.NPC.velocity=new(9,-2);replica.ReceiveExtraAI(new BinaryReader(stream));Check(Dust.Calls==dust+4,"Client draws synchronized dash event");stream.Position=0;replica.ReceiveExtraAI(new BinaryReader(stream));Check(Dust.Calls==dust+4,"Duplicate state packet does not replay dash particles");replica.NPC.ai[0]=119;replica.AI();Check(replica.NPC.ai[0]==119&&replica.NPC.velocity.X==9,"Client never advances dash or writes velocity");}
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=true;worm.NPC.ai[0]=119;worm.AI();Check(worm.NPC.ai[0]==0&&worm.NPC.velocity.X==0&&worm.NPC.netUpdate,"No target stops horizontal attack and clears timer");
 Main.player[0].dead = false;

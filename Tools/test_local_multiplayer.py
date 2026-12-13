@@ -1501,7 +1501,7 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(role, f"Loopback heaven population ready {role}")
             if os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT") == "1":
                 target = os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT_TARGET", "slime")
-                contact_types = {"slime": "WanderingSpiritSlime", "worm": "ShatteredJadeWorm",
+                contact_types = {"slime": "WanderingSpiritSlime", "worm": "ShatteredJadeWorm", "worm-dash": "ShatteredJadeWorm",
                                  "bat": "TalismanBat", "bat-shot": "TalismanBatBolt", "bat-wall": "TalismanBatBolt",
                                  "bat-impact": "TalismanBatBolt", "bat-dodge": "TalismanBatBolt"}
                 enemy_name = contact_types.get(target)
@@ -1512,6 +1512,15 @@ def run(engine, dotnet, package, readers, world):
                 for role in roles:
                     wait_for(role, f"Loopback shallow contact ready {role} ")
                 (root / "shallow-contact-expose.enabled").touch()
+                if target == "worm-dash":
+                    for role in roles:
+                        wait_for(role, f"Loopback shallow worm warning {role} remaining=")
+                        wait_for(role, f"Loopback shallow worm dash {role} sequence=")
+                    sequences = {re.search(rf"Loopback shallow worm dash {role} sequence=(\d+)",
+                                           (root / f"{role}.log").read_text(encoding="utf8", errors="replace")).group(1)
+                                 for role in roles}
+                    if len(sequences) != 1:
+                        raise RuntimeError(f"Clients observed different shallow worm dash sequences: {sequences}")
                 if target == "bat-wall":
                     wait_for("server", "Loopback shallow bat wall built server remaining=", timeout=180)
                     for role in roles:
