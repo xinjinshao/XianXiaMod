@@ -756,11 +756,29 @@ actualBriarType.GetProperty("Entity",BindingFlags.Instance|BindingFlags.Public|B
 Check((int)projectileType.GetField("width").GetValue(nativeBriar)==80&&(int)projectileType.GetField("height").GetValue(nativeBriar)==48,"Actual briar declares its warning-sized hitbox");
 Check((bool)projectileType.GetField("hostile").GetValue(nativeBriar)&&!(bool)projectileType.GetField("friendly").GetValue(nativeBriar)&&(int)projectileType.GetField("penetrate").GetValue(nativeBriar)==-1,"Actual briar native hostile stationary field");
 Check((bool)projectileType.GetField("netImportant").GetValue(nativeBriar)&&!(bool)projectileType.GetField("tileCollide").GetValue(nativeBriar)&&(int)projectileType.GetField("timeLeft").GetValue(nativeBriar)==150,"Actual briar participates in native late join and finite lifetime");
-foreach(short lifetime in new short[]{0,15,80,105,150}){
- using var bytes=new MemoryStream();using(var writer=new BinaryWriter(bytes,System.Text.Encoding.UTF8,true))writer.Write(lifetime);bytes.Position=0;actualBriarType.GetMethod("ReceiveExtraAI").Invoke(actualBriar,new object[]{new BinaryReader(bytes)});
- Check((int)projectileType.GetField("timeLeft").GetValue(nativeBriar)==lifetime,"Actual remaining-age hook retains every phase boundary");
+void ReceiveBriarAge(short lifetime)
+{
+ using var bytes = new MemoryStream();
+ using var writer = new BinaryWriter(bytes);
+ writer.Write(lifetime);
+ bytes.Position = 0;
+ actualBriarType.GetMethod("ReceiveExtraAI").Invoke(actualBriar, new object[] { new BinaryReader(bytes) });
 }
-using(var bytes=new MemoryStream()){using(var writer=new BinaryWriter(bytes,System.Text.Encoding.UTF8,true))writer.Write((short)999);bytes.Position=0;actualBriarType.GetMethod("ReceiveExtraAI").Invoke(actualBriar,new object[]{new BinaryReader(bytes)});Check((int)projectileType.GetField("timeLeft").GetValue(nativeBriar)==0,"Actual native field rejects extended lifetime");}
+var briarAge = projectileType.GetField("timeLeft");
+foreach (short lifetime in new short[] { 150, 105, 80, 15, 0 })
+{
+ ReceiveBriarAge(lifetime);
+ Check((int)briarAge.GetValue(nativeBriar) == lifetime, "Actual briar receives each successive phase boundary");
+ ReceiveBriarAge(150);
+ Check((int)briarAge.GetValue(nativeBriar) == lifetime, "Actual briar rejects an older snapshot at every phase boundary");
+}
+actualBriar = Activator.CreateInstance(actualBriarType);
+actualBriarType.GetProperty("Entity", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).SetValue(actualBriar, nativeBriar);
+actualBriarType.GetMethod("SetDefaults").Invoke(actualBriar, null);
+ReceiveBriarAge(999);
+Check((int)briarAge.GetValue(nativeBriar) == 0, "Actual briar rejects an out-of-range lifetime");
+ReceiveBriarAge(150);
+Check((int)briarAge.GetValue(nativeBriar) == 0, "Actual briar stays expired after a malformed snapshot");
 var gardenType=type.Assembly.GetType("XianXia.Content.NPCs.Bosses.GardenWarden",true);object nativeGarden=Activator.CreateInstance(gardenType);
 using(var bytes=new MemoryStream()){using(var writer=new BinaryWriter(bytes,System.Text.Encoding.UTF8,true)){writer.Write(66);writer.Write(0);}bytes.Position=0;gardenType.GetMethod("ReceiveExtraAI").Invoke(nativeGarden,new object[]{new BinaryReader(bytes)});Check((int)gardenType.GetProperty("HazardSession").GetValue(nativeGarden)==66&&(int)gardenType.GetProperty("BattleTarget").GetValue(nativeGarden)==0,"Actual partial boss retains source session and target");}
 using(var bytes=new MemoryStream()){using(var writer=new BinaryWriter(bytes,System.Text.Encoding.UTF8,true))gardenType.GetMethod("SendExtraAI").Invoke(nativeGarden,new object[]{writer});Check(bytes.ToArray().SequenceEqual(new byte[]{66,0,0,0,0,0,0,0}),"Actual partial boss source identity serializes eight bytes");}
@@ -788,14 +806,35 @@ foreach(int remaining in new[]{0,1,15,16,75,76,120,121}) {
  projectileType.GetField("timeLeft").SetValue(nativeField,remaining);
  Check((bool)actualFieldType.GetMethod("CanDamage").Invoke(actualField,null)==(remaining>15&&remaining<=75),"Native compiled warning/active/fade boundary");
 }
-foreach(short remaining in new short[]{0,1,15,16,75,76,120}) {
- using var bytes=new MemoryStream();using(var writer=new BinaryWriter(bytes,System.Text.Encoding.UTF8,true)){writer.Write(remaining);writer.Write(false);writer.Write((short)-1);writer.Write(0);writer.Write((short)-1);writer.Write(0L);writer.Write(0L);}bytes.Position=0;
- actualFieldType.GetMethod("ReceiveExtraAI").Invoke(actualField,new object[]{new BinaryReader(bytes)});
- Check((int)projectileType.GetField("timeLeft").GetValue(nativeField)==remaining,"Native field receives exact remaining phase age");
+void ReceiveArrayAge(short remaining)
+{
+ using var bytes = new MemoryStream();
+ using var writer = new BinaryWriter(bytes);
+ writer.Write(remaining);
+ writer.Write(false);
+ writer.Write((short)-1);
+ writer.Write(0);
+ writer.Write((short)-1);
+ writer.Write(0L);
+ writer.Write(0L);
+ bytes.Position = 0;
+ actualFieldType.GetMethod("ReceiveExtraAI").Invoke(actualField, new object[] { new BinaryReader(bytes) });
+}
+var arrayAge = projectileType.GetField("timeLeft");
+arrayAge.SetValue(nativeField, 120);
+foreach (short remaining in new short[] { 120, 76, 75, 16, 15, 1, 0 })
+{
+ ReceiveArrayAge(remaining);
+ Check((int)arrayAge.GetValue(nativeField) == remaining, "Native field receives each successive phase boundary");
+ ReceiveArrayAge(120);
+ Check((int)arrayAge.GetValue(nativeField) == remaining, "Native field rejects an older snapshot at every phase boundary");
  using var sent=new MemoryStream();using(var writer=new BinaryWriter(sent,System.Text.Encoding.UTF8,true))actualFieldType.GetMethod("SendExtraAI").Invoke(actualField,new object[]{writer});
  Check(sent.ToArray().SequenceEqual(BitConverter.GetBytes(remaining).Concat(new byte[]{0,255,255,0,0,0,0,255,255,0,0,0,0,0,0,0,0}).Concat(new byte[8])),"Native field writes bounded age and source state");
 }
-using(var bytes=new MemoryStream()){using(var writer=new BinaryWriter(bytes,System.Text.Encoding.UTF8,true)){writer.Write((short)121);writer.Write(false);writer.Write((short)-1);writer.Write(0);writer.Write((short)-1);writer.Write(0L);writer.Write(0L);}bytes.Position=0;actualFieldType.GetMethod("ReceiveExtraAI").Invoke(actualField,new object[]{new BinaryReader(bytes)});Check((int)projectileType.GetField("timeLeft").GetValue(nativeField)==0,"Native field invalid lifetime expires harmlessly");}
+arrayAge.SetValue(nativeField, 75);
+ReceiveArrayAge(121);
+Check((int)arrayAge.GetValue(nativeField) == 0 && (bool?)actualFieldType.GetMethod("CanDamage").Invoke(actualField, null) == false,
+    "Native field invalid lifetime expires harmlessly");
 // Start a fresh field after the malformed-payload negative control.
 actualField=Activator.CreateInstance(actualFieldType);nativeField=Activator.CreateInstance(projectileType);actualFieldType.GetProperty("Entity",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).SetValue(actualField,nativeField);actualFieldType.GetMethod("SetDefaults").Invoke(actualField,null);
 Console.WriteLine($"Actual engine gameplay assertions including shared field telegraph: {assertions}.");
@@ -879,7 +918,8 @@ try {
  nativeSummonType.GetProperty("Entity",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).SetValue(nativeSummon,nativeSummonNpc);
  byte[] SummonWire(){using var stream=new MemoryStream();using var writer=new BinaryWriter(stream);nativeSummonType.GetMethod("SendExtraAI").Invoke(nativeSummon,new object[]{writer});return stream.ToArray();}
  Check((int)nativeSummonType.GetField("MaximumSummonLifetime").GetRawConstantValue()==900,"Compiled summon lifetime 900 ticks");
- Check(SummonWire().Length==13,"Compiled summon extra-AI fixed thirteen bytes");
+ byte[] naturalShardWire = SummonWire();
+ Check(naturalShardWire.Length == 14 && naturalShardWire[13] == 0, "Compiled natural shard appends its idle dash warning");
  Check((bool)nativeSummonType.GetMethod("PreAI").Invoke(nativeSummon,null),"Compiled natural shard has no boss binding");
  Check((bool)nativeSummonType.GetMethod("PreKill").Invoke(nativeSummon,null),"Compiled natural shard permits loot path");
  using(var payload=new MemoryStream()){
