@@ -1021,6 +1021,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "tablet-guard-spawn.enabled").touch()
             if os.environ.get("XIANXIA_TEST_HEAVEN_POPULATION") == "1":
                 (save / "heaven-population.enabled").touch()
+                if os.environ.get("XIANXIA_TEST_HEAVEN_HARVEST") == "1":
+                    (save / "heaven-population-harvest.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_LAMP_VISUAL") == "1":
                 (save / "rare-lamp-visual.enabled").touch()
         elif pills:
@@ -1481,12 +1483,17 @@ def run(engine, dotnet, package, readers, world):
             (root / "server" / "heaven-population-start.enabled").touch()
             wait_for("server", "Loopback heaven population gated ticks=3600 ", timeout=140)
             wait_for("server", "Loopback heaven population unlocked ticks=7200 ", timeout=240)
+            harvest = os.environ.get("XIANXIA_TEST_HEAVEN_HARVEST") == "1"
+            if harvest:
+                wait_for("server", "Loopback heaven yield initial=", timeout=240)
             log = (root / "server.log").read_text(encoding="utf8", errors="replace")
-            for phase in ("gated", "unlocked"):
+            for phase in ("gated", "unlocked", "harvest") if harvest else ("gated", "unlocked"):
                 match = re.search(rf"Loopback heaven population {phase} ticks=\d+ candidates=(\d+).*", log)
                 if not match:
                     raise RuntimeError(f"Missing natural heaven court population summary for {phase}")
                 print(match.group(0), flush=True)
+            if harvest:
+                print(re.search(r"Loopback heaven yield initial=.*", log).group(0), flush=True)
             for role in roles:
                 (root / role / "heaven-population-finish.enabled").touch()
                 wait_for(role, f"Loopback heaven population finished {role}")
