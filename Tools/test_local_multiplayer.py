@@ -1387,6 +1387,9 @@ def run(engine, dotnet, package, readers, world):
                         wait_for(name, f"Loopback companion world denied {name} step={step} gate={gates[step]}")
                     for name in roles:
                         (root / name / f"companion-unlock-{step}.enabled").touch()
+                if step == 8:
+                    for name in roles[1:]:
+                        wait_for(name, f"Loopback crafted Star Abyss contract {name} crystals=8 membranes=8 stones=16")
                 if step % 4 == 0:
                     for name in roles:
                         wait_for(name, f"Loopback companion wall blocked {name} step={step} life=")
