@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
@@ -230,24 +231,51 @@ public partial class SummonAuditSystem
             new[] { (seal, 1), (fragments, 24), (stones, 24) }) }, mode =>
             {
                 actor.AdjTiles();
-                int empty = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
-                check(empty >= 0 && actor.adjTile[TileID.MythrilAnvil] && !actor.adjTile[furnaceTile],
+                int empty = Array.FindIndex(actor.inventory, 0, 57, item => item.IsAir);
+                check(empty >= 0 && actor.inventory[empty + 1].IsAir && actor.adjTile[TileID.MythrilAnvil] && !actor.adjTile[furnaceTile],
                     $"native guardian reward crafter starts beside the anvil without a heaven fire furnace in mode {mode}");
-                actor.inventory[empty] = new Item(ItemID.TitaniumForge);
+                actor.inventory[empty] = new Item(ItemID.Hellforge);
+                actor.inventory[empty + 1] = new Item(ItemID.TitaniumOre, 30);
+                CraftProgressionAuditItem(check, actor, ItemID.TitaniumForge);
                 int stationSlot = CraftProgressionAuditItem(check, actor, furnace);
-                check(CountSpiritCraftingMaterial(actor, ItemID.TitaniumForge) == 0,
-                    $"native heaven fire furnace accepts and consumes a Titanium Forge in mode {mode}");
+                check(CountSpiritCraftingMaterial(actor, ItemID.TitaniumForge) == 0
+                    && CountSpiritCraftingMaterial(actor, ItemID.Hellforge) == 0
+                    && CountSpiritCraftingMaterial(actor, ItemID.TitaniumOre) == 0,
+                    $"native heaven fire furnace consumes the Titanium Forge crafted from Hellforge and ore in mode {mode}");
                 UseCraftedArenaPlaceable(actor, stationSlot, x, y);
                 actor.AdjTiles();
                 check(actor.inventory[stationSlot].IsAir && actor.adjTile[furnaceTile],
                     $"native crafted heaven fire furnace is placed and usable in mode {mode}");
                 int contractSlot = CraftProgressionAuditItem(check, actor, contract);
-                check(actor.inventory[contractSlot].ModItem.CanUseItem(actor), $"native guardian rewards yield a usable celestial puppet in mode {mode}");
+                Item token = actor.inventory[contractSlot];
+                var previousProjectiles = Main.projectile.Where(shot => shot.active).ToHashSet();
+                int previousMana = actor.statMana;
+                try
+                {
+                    int cost = actor.GetManaCost(token);
+                    actor.statMana = cost;
+                    check(Main.hardMode && NPC.downedGolemBoss && !NPC.downedMoonlord
+                        && token.ModItem.CanUseItem(actor) && actor.CheckMana(token, pay: true, blockQuickMana: true),
+                        $"native crafted celestial puppet can spend its exact mana cost before Moon Lord in mode {mode}");
+                    token.ModItem.Shoot(actor, new EntitySource_ItemUse_WithAmmo(actor, token, 0), actor.Center, Vector2.Zero,
+                        token.shoot, actor.GetWeaponDamage(token), token.knockBack);
+                    check(actor.statMana == 0 && actor.HasBuff(token.buffType)
+                        && Main.projectile.Count(shot => shot.active && !previousProjectiles.Contains(shot)
+                            && shot.owner == actor.whoAmI && shot.type == token.shoot && shot.minionSlots == 1) == 1,
+                        $"native guardian rewards produce one summon with one slot and no spare mana in mode {mode}");
+                }
+                finally
+                {
+                    actor.statMana = previousMana;
+                    actor.ClearBuff(token.buffType);
+                    foreach (Projectile shot in Main.ActiveProjectiles)
+                        if (!previousProjectiles.Contains(shot)) shot.active = false;
+                }
                 var data = TileObjectData.GetTileData(furnaceTile, 0);
                 for (int dx = 0; dx < data.Width; dx++)
                 for (int dy = 0; dy < data.Height; dy++)
                     Main.tile[x + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
-            });
+            }, freshProgress: true);
     }
 
     private static void AuditEarnedStarAbyssContract(Action<bool, string> check, Player actor, int x, int y, int stones)
